@@ -57,6 +57,10 @@ without leaving empty canvas, the size is reported as needing extension.
 
 A row's `focalPoint` is its Before. **Download updated CSV/XLSX** rewrites `focalPoint` for edited rows only. The **Feed table** tab shows that result, with changed cells highlighted.
 
+An edited preview lists what changed (**Image position (focalPoint)**, saying where it is written, and each
+edited field); hover a name for its
+new value.
+
 Each preview names the **safe zone** it uses (its `ad_platform`).
 
 **Safe-zone guides** come from the template: `ad_platform` (from the row or size)
@@ -84,7 +88,7 @@ in IndexedDB.
 
 ## Preview size
 
-**View − / +** steps through the preview sizes. **25% / 50% / 75% / 100%** show each banner at that share of its real pixels; **Default** fits it to
+**View − / +** steps through the preview sizes. **25% / 40% / 50% / 60% / 75% / 100%** show each banner at that share of its real pixels; **Default** fits it to
 its card.
 
 ## Files

@@ -155,16 +155,14 @@ dialog.proposal[open] { display: flex; flex-direction: column; }
 /* The text sits under the images and takes their width. */
 .group.wrap .info { flex: 1 0 100%; width: 0; min-width: 100%; }
 
-/* Focus: the toolbar and the previews only. The pop-up keeps its buttons. */
+/* Focus: only the previews are visible. The rest keeps its space, so nothing moves. The pop-up
+   keeps its buttons. */
 .focus > p,
 .focus > .tabs,
 .focus section h2,
-.focus .row .pad,
-.focus .row figure input[type='range'],
+.focus .row .adjust,
 .focus .row .actions,
-.focus .row .info { display: none; }
-.focus .row { padding: 0; }
-.focus section { margin-top: 12px; }
+.focus .row .info { visibility: hidden; }
 
 .shade { position: absolute; inset: 0; pointer-events: none; }
 
@@ -220,7 +218,6 @@ dialog.edit { width: min(620px, 94vw); padding: 0; }
 button.menu-item { border: 0; box-shadow: none; text-align: left; }
 .menu-item.danger { color: var(--bad); }
 
-.actions button.main { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-text); font-weight: 600; }
 .pad { gap: 0; }
 .pad button { border-color: transparent; box-shadow: none; background: none; }
 
@@ -492,8 +489,6 @@ tbody th .row-tools button:disabled { visibility: hidden; }
 /* What to extend, as a small callout. */
 .extend-note { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--bad) 12%, var(--surface)); color: var(--bad); font-size: 11px; font-weight: 600; line-height: 1.4; }
 .extend-note .icon { width: 14px; height: 14px; margin-top: 1px; }
-/* Focus drops the card padding; keep a rim so the wash still shows. */
-.focus .row.short { padding: 6px; }
 /* The same wash reads fainter on near-black. */
 :root[data-theme='dark'] .row.short { background: color-mix(in srgb, var(--bad) 18%, var(--panel)); outline-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 
@@ -543,3 +538,19 @@ input[type='checkbox'] { width: 20px; height: 20px; flex-shrink: 0; margin: 0 2p
 .files .missing-name { font-size: 10px; line-height: 1.3; }
 .missing-count { color: var(--bad); font-size: 11px; font-weight: 700; }
 .safe-name { font-size: 10px; font-weight: 500; color: var(--text-3); }
+
+/* What was changed on this banner, after the pill. */
+.edited-list { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+.edited-list .edited-pill { margin-left: 0; }
+.edited-name { padding: 0 7px; border: 1px solid color-mix(in srgb, var(--todo) 55%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--todo) 10%, transparent); color: var(--text); font-size: 10px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+
+/* The image controls, held to the banner's width. */
+.adjust { width: 0; min-width: 100%; box-sizing: border-box; margin: 6px 0 0; padding: 0 6px 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.adjust legend { padding: 0 6px; color: var(--text-2); font-size: 11px; font-weight: 700; }
+.adjust .pad { margin-top: 0; justify-content: center; }
+.adjust input[type='range'] { display: block; margin: 4px 0; }
+
+/* Edit and View in feed stretch to fill the banner's width; the icon-only car box button stays small. */
+.row .actions { gap: 6px; width: 0; min-width: 100%; }
+.row .actions button { flex: 1 1 auto; }
+.row .actions button[aria-label*='car box'] { flex: 0 0 auto; }

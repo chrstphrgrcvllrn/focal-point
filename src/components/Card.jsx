@@ -17,17 +17,20 @@ import CssCode from './CssCode.jsx'
 import Picture from './Picture.jsx'
 import Stage from './Stage.jsx'
 import { describe, needsExtension } from '../lib/extension.js'
+import { editedElements } from '../lib/content.js'
 import { markStyle } from '../lib/focal.js'
 // GRADIENT-OFF
 // import { hasGradient, previewCss } from '../lib/gradient.js'
 import { clampScale, toCss } from '../lib/position.js'
 
-export default function Card({ card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found }) {
+export default function Card({ card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found, headings, focalColumn }) {
   const { image, box, size, title, row, before, after, edited, extension, data, content: fields, proposed } = card
   const label = `${title} ${size.label}`
   // The ad_platform that picks this banner's safe zone: the row's, else the size's.
   const adPlatform = data?.ad_platform || size.platform || 'Default'
   const from = data?.ad_platform ? 'from this row’s ad_platform' : 'this size’s default'
+
+  const changed = editedElements(card, headings, focalColumn, after && toCss(after))
 
   const preview = (position) =>
     template ? (
@@ -58,6 +61,16 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
     </>
   )
 
+  const editedList = () =>
+    !proposed && changed.length > 0 && (
+      <div className="edited-list">
+        <span className="edited-pill">edited</span>
+        {changed.map(({ name, value }) => (
+          <span key={name} className="edited-name" title={value === undefined ? name : `${name}: ${value || '(blank)'}`}>{name}</span>
+        ))}
+      </div>
+    )
+
   const feedButton = () => (
     <button type="button" onClick={onViewInFeed} aria-label={`View ${label} in feed`}>
       <TableCellsIcon className="icon small" />View in feed
@@ -65,7 +78,7 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
   )
 
   const editButton = () => (
-    <button type="button" className="main" onClick={onEdit} aria-label={`Edit ${label}`}>
+    <button type="button" onClick={onEdit} aria-label={`Edit ${label}`}>
       <PencilSquareIcon className="icon small" />Edit
     </button>
   )
@@ -85,6 +98,7 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
         <div className="info">
           {heading}
           <div className="bad">{card.name ? `Add image: ${card.name}` : 'This row names no image'}</div>
+          {editedList()}
         </div>
       </div>
     )
@@ -131,30 +145,35 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
             )}
           </div>
         )}
-        <div className="pad" role="group" aria-label={`Move ${label}`}>
-          <button type="button" aria-label="Left" onClick={() => nudge(-1, 0)}><ChevronLeftIcon className="icon small" /></button>
-          <button type="button" aria-label="Up" onClick={() => nudge(0, -1)}><ChevronUpIcon className="icon small" /></button>
-          <button type="button" aria-label="Down" onClick={() => nudge(0, 1)}><ChevronDownIcon className="icon small" /></button>
-          <button type="button" aria-label="Right" onClick={() => nudge(1, 0)}><ChevronRightIcon className="icon small" /></button>
-          <button type="button" aria-label="Smaller" onClick={() => zoom(0.99)}><MinusIcon className="icon small" /></button>
-          <button type="button" aria-label="Bigger" onClick={() => zoom(1.01)}><PlusIcon className="icon small" /></button>
-          <button type="button" disabled={!edited && !proposed} onClick={onReset}>
-            <ArrowUturnLeftIcon className="icon small" />{proposed ? 'Keep current' : 'Reset'}
-          </button>
-        </div>
-        <input
-          type="range"
-          aria-label={`Scale ${label}`}
-          min={Math.log(0.05)}
-          max={Math.log(8)}
-          step="0.002"
-          value={Math.log(after.scale)}
-          onChange={(e) => onChange({ ...after, scale: clampScale(Math.exp(Number(e.target.value))) })}
-        />
+        {/* Everything that moves or scales the image, boxed so it reads as one control. */}
+        <fieldset className="adjust">
+          <legend>Adjust image</legend>
+          <div className="pad" role="group" aria-label={`Move ${label}`}>
+            <button type="button" aria-label="Left" onClick={() => nudge(-1, 0)}><ChevronLeftIcon className="icon small" /></button>
+            <button type="button" aria-label="Up" onClick={() => nudge(0, -1)}><ChevronUpIcon className="icon small" /></button>
+            <button type="button" aria-label="Down" onClick={() => nudge(0, 1)}><ChevronDownIcon className="icon small" /></button>
+            <button type="button" aria-label="Right" onClick={() => nudge(1, 0)}><ChevronRightIcon className="icon small" /></button>
+            <button type="button" aria-label="Smaller" onClick={() => zoom(0.99)}><MinusIcon className="icon small" /></button>
+            <button type="button" aria-label="Bigger" onClick={() => zoom(1.01)}><PlusIcon className="icon small" /></button>
+            <button type="button" disabled={!edited && !proposed} onClick={onReset}>
+              <ArrowUturnLeftIcon className="icon small" />{proposed ? 'Keep current' : 'Reset'}
+            </button>
+          </div>
+          <input
+            type="range"
+            aria-label={`Scale ${label}`}
+            min={Math.log(0.05)}
+            max={Math.log(8)}
+            step="0.002"
+            value={Math.log(after.scale)}
+            onChange={(e) => onChange({ ...after, scale: clampScale(Math.exp(Number(e.target.value))) })}
+          />
+        </fieldset>
       </figure>
       <div className="info">
         {heading}
-        {proposed ? <span className="edited"> proposed, not applied</span> : (edited || fields) && <span className="edited-pill">edited</span>}
+        {proposed && <span className="edited"> proposed, not applied</span>}
+        {editedList()}
         {/* Nothing is said when the image is enough; the red wash marks the ones that aren't. */}
         {needsExtension(extension) && (
           <div className="extend-note">

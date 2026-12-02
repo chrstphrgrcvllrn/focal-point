@@ -47,7 +47,7 @@ import './App.css'
 
 // Preview sizes from smallest to biggest, as − and + step through them. 0 is Default (fit),
 // which for most sizes lands between 25% and 50% of real pixels.
-const ZOOMS = [25, 0, 50, 75, 100]
+const ZOOMS = [25, 0, 40, 50, 60, 75, 100]
 
 
 const without = (object, key) => {
@@ -440,6 +440,8 @@ export default function App() {
     //   ? redden(state.gradients[card.key])
     //   : state.gradients[card.key],
     step: view.step,
+    headings: feed?.table[feed.header],
+    focalColumn: feed?.focalColumn,
     showCss: view.showCss,
     onCopyCss: (css) => copyText(css, 'CSS copied to clipboard.'),
     template,

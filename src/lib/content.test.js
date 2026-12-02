@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editRows, feedFields, setCell } from './content.js'
+import { editedElements, editRows, feedFields, setCell } from './content.js'
 import { applyEdits, parseFeed } from './feed.js'
 import { EMPTY, newLayer } from './gradient.js'
 
@@ -34,5 +34,36 @@ describe('banner content', () => {
     expect(table[1][3]).toMatch(/^\.a\{\} \/\* gradient:start/)
     expect(edits).toHaveLength(2)
     expect(table[2][2]).toBe('Keep')
+  })
+})
+
+describe('editedElements', () => {
+  const headings = ['Size', ' copyHeading ', 'focalPoint']
+
+  it('says the moved position goes to focalPoint, and names each edited column', () => {
+    const card = { edited: true, data: {}, content: { 1: 'New', 2: 'typed', 4: '' } }
+    expect(editedElements(card, headings, 2, 'css')).toEqual([
+      { name: 'Image position (focalPoint)', value: 'css' },
+      { name: 'copyHeading', value: 'New' },
+      { name: 'Column 5', value: '' },
+    ])
+  })
+
+  it('treats a typed focalPoint as the position', () => {
+    expect(editedElements({ data: {}, content: { 2: 'typed' } }, headings, 2))
+      .toEqual([{ name: 'Image position (focalPoint)', value: 'typed' }])
+  })
+
+  it('says when the sheet has no focalPoint column', () => {
+    expect(editedElements({ edited: true, data: {} }, headings)[0].name)
+      .toBe('Image position (no focalPoint column, not in the download)')
+  })
+
+  it('uses field names without a feed, and is empty when nothing changed', () => {
+    expect(editedElements({ edited: true, content: { copyLegal: 'x' } }, undefined, undefined, 'css')).toEqual([
+      { name: 'Image position (imgBackground CSS)', value: 'css' },
+      { name: 'copyLegal', value: 'x' },
+    ])
+    expect(editedElements({ content: {} })).toEqual([])
   })
 })

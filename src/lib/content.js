@@ -19,6 +19,23 @@ export function editRows(parsed, content) {
   })
 }
 
+// The elements changed on one banner, for its caption: each edited cell (by the sheet's column
+// name) or template field. The position says where it is written: the sheet's focalPoint column,
+// or without a feed the imgBackground CSS. `position` is that CSS, for a dragged image.
+export function editedElements(card, headings = [], focalColumn = -1, position) {
+  const focal = card.data && focalColumn >= 0 ? headings[focalColumn]?.trim() || 'focalPoint' : ''
+  const where = !card.data ? 'imgBackground CSS' : focal || 'no focalPoint column, not in the download'
+  const cells = Object.entries(card.content ?? {})
+    // A dragged position replaces what was typed into focalPoint.
+    .filter(([id]) => !(card.edited && focal && Number(id) === focalColumn))
+    .map(([id, value]) => {
+      if (!card.data) return { name: id, value }
+      if (focal && Number(id) === focalColumn) return { name: `Image position (${focal})`, value }
+      return { name: headings[id]?.trim() || `Column ${Number(id) + 1}`, value }
+    })
+  return card.edited ? [{ name: `Image position (${where})`, value: position }, ...cells] : cells
+}
+
 // Content after typing into one cell. A value put back to the sheet's own is dropped.
 export function setCell(content, parsed, key, column, value) {
   const row = parsed.rows.find((r) => r.key === key)
