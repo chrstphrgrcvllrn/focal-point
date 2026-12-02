@@ -4,6 +4,10 @@ import {
   EyeIcon,
   MapPinIcon,
   MoonIcon,
+  ShieldCheckIcon,
+  Squares2X2Icon,
+  StopIcon,
+  TruckIcon,
   QuestionMarkCircleIcon,
   SunIcon,
   TrashIcon,
@@ -587,19 +591,29 @@ export default function App() {
                   onClick={() => setView({ zoom: ZOOMS[zoomAt + 1] })}><PlusIcon className="icon small" /></button>
               </div>
             </div>
+            {/* Each guide is its own on/off button, so none is hidden in a menu. */}
+            <div className="sort-by">
+              <span aria-hidden="true">Guides:</span>
+              <div className="zoom guide-toggles" role="group" aria-label="Guides">
+                {[
+                  ['Yellow line', StopIcon, view.carArea, (on) => setView({ carArea: on }), 'yellow'],
+                  ['Car box / point', MapPinIcon, view.showMark, (on) => setView({ showMark: on })],
+                  ...(template ? [['safe', 'safeZoneGuide', ShieldCheckIcon], ['car', 'Car guide', TruckIcon], ['grid', 'Grid', Squares2X2Icon]]
+                    .map(([key, text, Icon]) => [text, Icon, view.guides[key], (on) => setView({ guides: { ...view.guides, [key]: on } })]) : []),
+                ].map(([text, Icon, on, change, tone]) => (
+                  <button key={text} type="button" className={tone} aria-pressed={on} aria-label={text}
+                    title={`${text}: ${on ? 'on' : 'off'}`} onClick={() => change(!on)}>
+                    <Icon className="icon" />
+                  </button>
+                ))}
+              </div>
+            </div>
           </>
         )}
         <div className="bar-end">
           {!showTable && (
             <>
               <Menu label={<><EyeIcon className="icon" />View</>}>
-                <fieldset>
-                  <legend>Guides</legend>
-                  {check(view.carArea, (on) => setView({ carArea: on }), 'Yellow line')}
-                  {check(view.showMark, (on) => setView({ showMark: on }), 'Car box / point')}
-                  {template && [['safe', 'safeZoneGuide'], ['car', 'Car guide'], ['grid', 'Grid']].map(([key, text]) =>
-                    check(view.guides[key], (on) => setView({ guides: { ...view.guides, [key]: on } }), text))}
-                </fieldset>
                 <fieldset>
                   <legend>Preview</legend>
                   {check(view.afterOnly, (on) => setView({ afterOnly: on }), 'After only')}

@@ -82,7 +82,8 @@ in IndexedDB.
   help (**?**, which also opens on the first visit), light / dark button and **…** (Load positions, Clear everything).
 - **Toolbar:** Previews / Feed table, **Sizes** (which set, and tick the ones you need) and
   **Files** (the images) on the left, then **Sort by**
-  Image, Size or, with a feed, Version Name. **View** (guides, After
+  Image, Size or, with a feed, Version Name. **Guides** are on/off icon buttons (Yellow line, Car box / point and, with a template,
+  safeZoneGuide, Car guide, Grid; hover for the name). **View** (After
   only, Show CSS, arrow step), **Focus** on the right. The
   download is on the Feed table tab.
 

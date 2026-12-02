@@ -10,10 +10,10 @@ export default function Pickers({ large, loaded, onImages, onTemplate, onFeed })
     { key: 'feed', title: 'Feed (CSV / XLSX)', note: 'Optional: the full output', Icon: TableCellsIcon, accept: '.csv,.xlsx,text/csv', onFiles: ([file]) => onFeed(file) },
   ]
 
-  // Once loaded, Add images stays the main button.
+  // Once loaded, all three look the same.
   return pickers.map(({ key, title, note, Icon, onFiles, ...input }) => (
     <label key={key} title={loaded[key] ? undefined : 'Nothing selected yet'}
-      className={`${large ? 'start-card' : 'btn'} file ${loaded[key] ? (key === 'images' ? 'btn-primary' : '') : 'pending'}`}>
+      className={`${large ? 'start-card' : 'btn'} file ${loaded[key] ? '' : 'pending'}`}>
       <Icon className="icon" />
       {large ? (
         <>

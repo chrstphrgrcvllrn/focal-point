@@ -554,3 +554,8 @@ input[type='checkbox'] { width: 20px; height: 20px; flex-shrink: 0; margin: 0 2p
 .row .actions { gap: 6px; width: 0; min-width: 100%; }
 .row .actions button { flex: 1 1 auto; }
 .row .actions button[aria-label*='car box'] { flex: 0 0 auto; }
+
+/* Guide toggles: grey when off, tinted when on. */
+.guide-toggles button { min-width: 38px; padding: 0 9px; color: var(--text-3); }
+.guide-toggles button.yellow[aria-pressed="true"] .icon { color: #ca8a04; }
+.guide-toggles .icon { width: 18px; height: 18px; }
