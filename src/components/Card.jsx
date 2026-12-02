@@ -11,6 +11,7 @@ import {
   // SwatchIcon, // GRADIENT-OFF
   TableCellsIcon,
   ViewfinderCircleIcon,
+  TrashIcon,
 } from '@heroicons/react/24/outline'
 import AdFrame from './AdFrame.jsx'
 import CssCode from './CssCode.jsx'
@@ -24,7 +25,7 @@ import { isNoImage } from '../lib/noimage.js'
 // import { hasGradient, previewCss } from '../lib/gradient.js'
 import { clampScale, toCss } from '../lib/position.js'
 
-export default function Card({ card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found, headings, focalColumn }) {
+export default function Card({ card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found, headings, focalColumn, choices, onChoose, onSlots }) {
   const { image, box, size, title, row, before, after, edited, extension, data, content: fields, proposed } = card
   const label = `${title} ${size.label}`
   // The ad_platform that picks this banner's safe zone: the row's, else the size's.
@@ -72,6 +73,41 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
       </div>
     )
 
+  // "One image per size": which of the added images this card shows. The size can be added again
+  // for another image; each image is used once per size.
+  const chooser = () => {
+    if (!onChoose) return null
+    const { slot, slots } = card
+    const full = slots.includes('') || slots.length >= choices.length
+    return (
+      <div className="size-image">
+        <label>
+          Image for this size
+          <select value={card.versionId ?? ''} onChange={(e) => onChoose(e.target.value)} aria-label={`Image for ${size.label}`}>
+            <option value="">Choose an image…</option>
+            {choices.map((choice) => (
+              <option key={choice.id} value={choice.id} disabled={choice.id !== card.versionId && slots.includes(choice.id)}>
+                {choice.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="size-image-tools">
+          <button type="button" disabled={full} onClick={() => onSlots([...slots, ''])}
+            title={full ? (slots.includes('') ? 'Choose an image on the empty card first' : 'Every added image is on this size') : undefined}>
+            <PlusIcon className="icon small" />Same size, another image
+          </button>
+          {slots.length > 1 && (
+            <button type="button" aria-label={`Remove this ${size.label} card`} title="Remove this card"
+              onClick={() => onSlots(slots.filter((_, i) => i !== slot))}>
+              <TrashIcon className="icon small" />
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   const feedButton = () => (
     <button type="button" onClick={onViewInFeed} aria-label={`View ${label} in feed`}>
       <TableCellsIcon className="icon small" />View in feed
@@ -89,6 +125,7 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
       <div className={found ? 'row found' : 'row'} data-card={card.key}>
         <figure>
           <Stage size={size} shade={template ? undefined : shade}>{preview()}</Stage>
+          {chooser()}
           {(onEdit || onViewInFeed) && (
             <div className="actions">
               {onEdit && editButton()}
@@ -100,7 +137,7 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
           {heading}
           {isNoImage(card.name)
             ? <div className="no-image">{card.name}: no background on purpose</div>
-            : <div className="bad">{card.name ? `Add image: ${card.name}` : 'This row names no image'}</div>}
+            : !onChoose && <div className="bad">{card.name ? `Add image: ${card.name}` : 'This row names no image'}</div>}
           {editedList()}
         </div>
       </div>
@@ -128,6 +165,7 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
             />
           )}
         </Stage>
+        {chooser()}
         {(onMark || onEdit || onViewInFeed /* GRADIENT-OFF: || onGradient */) && (
           <div className="actions">
             {onEdit && editButton()}

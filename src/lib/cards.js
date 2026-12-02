@@ -1,6 +1,7 @@
 import { carBox } from '../data/presets.js'
 import { extensionFor } from './extension.js'
 import { coverPosition, findRef, layoutBox, parsePosition } from './position.js'
+import { slotsForSize } from './sizeImage.js'
 import { findImage } from './template.js'
 
 // A card showing `after`, with the verdict for it.
@@ -15,35 +16,50 @@ export function withPosition(card, after) {
   }
 }
 
-// Every added image on every size of a preset set.
-export const sizeCards = (state, images, sizes) =>
-  state.versions.flatMap((version, index) => {
-    const image = images[version.imageId]
-    if (!image) return []
-    return sizes.map((preset, sizeIndex) => {
-      const platform = preset.platform || 'Default'
-      const size = preset.set === 'template' ? { ...preset, safe: carBox(preset, platform) } : preset
-      const ref = findRef(state.refs, version.name, size.id)
-      const box = layoutBox(image, size)
-      const before = ref?.position ?? coverPosition(box, size)
-      const moved = state.moved[version.id]?.[size.id]
-      const content = state.content[`${version.id}:${size.id}`]
-      return withPosition({
-        content,
-        key: `${version.id}:${size.id}`,
-        versionId: version.id,
-        order: index * sizes.length + sizeIndex,
-        title: ref?.title ?? version.name,
-        name: version.name,
-        row: ref?.row,
-        image,
-        box,
-        size,
-        before,
-        edited: Boolean(moved),
-      }, moved ?? before)
+// One added image (or none) on one preset size.
+function sizeCard(state, images, preset, version, order, slot) {
+  const platform = preset.platform || 'Default'
+  const size = preset.set === 'template' ? { ...preset, safe: carBox(preset, platform) } : preset
+  const image = version && images[version.imageId]
+  const key = version ? `${version.id}:${size.id}` : `size:${size.id}:${slot}`
+  const card = { key, order, title: '', name: '', content: state.content[key], size }
+  if (!image) return card
+
+  const ref = findRef(state.refs, version.name, size.id)
+  const box = layoutBox(image, size)
+  const before = ref?.position ?? coverPosition(box, size)
+  const moved = state.moved[version.id]?.[size.id]
+  return withPosition({
+    ...card,
+    versionId: version.id,
+    title: ref?.title ?? version.name,
+    name: version.name,
+    row: ref?.row,
+    image,
+    box,
+    before,
+    edited: Boolean(moved),
+  }, moved ?? before)
+}
+
+// The cards without a feed: every added image on every size, or with "one image per size" a card
+// for each image chosen for a size.
+export function sizeCards(state, images, sizes) {
+  const versions = state.versions.filter((version) => images[version.imageId])
+  if (state.view?.imageMode === 'each') {
+    if (!versions.length) return []
+    return sizes.flatMap((preset, index) => {
+      const slots = slotsForSize(versions, preset, state.sizeImages?.[preset.id])
+      return slots.map((id, slot) => ({
+        ...sizeCard(state, images, preset, versions.find((version) => version.id === id), index * 1000 + slot, slot),
+        slot,
+        slots,
+      }))
     })
-  })
+  }
+  return versions.flatMap((version, index) =>
+    sizes.map((preset, sizeIndex) => sizeCard(state, images, preset, version, index * sizes.length + sizeIndex)))
+}
 
 // One card per feed row.
 export const feedCards = (state, images, rows, presets) =>

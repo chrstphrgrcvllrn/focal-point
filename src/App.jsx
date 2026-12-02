@@ -26,6 +26,7 @@ import Toast from './components/Toast.jsx'
 import HelpDialog from './components/HelpDialog.jsx'
 import MarkDialog from './components/MarkDialog.jsx'
 import HideNoImage from './components/HideNoImage.jsx'
+import RouteChoice from './components/RouteChoice.jsx'
 import Menu from './components/Menu.jsx'
 import MissingFile from './components/MissingFile.jsx'
 import Pickers from './components/Pickers.jsx'
@@ -33,6 +34,8 @@ import ProposalDialog from './components/ProposalDialog.jsx'
 import SizeDialog from './components/SizeDialog.jsx'
 import Summary from './components/Summary.jsx'
 import { SIZES } from './data/presets.js'
+import { IMAGE_MODES } from './lib/sizeImage.js'
+import { ROUTES } from './lib/routes.js'
 import { useImages } from './hooks/useImages.js'
 import { useSavedState } from './hooks/useSavedState.js'
 import { useTemplate } from './hooks/useTemplate.js'
@@ -87,6 +90,8 @@ export default function App() {
   const { template, load: loadTemplate, clear: clearTemplate } = useTemplate(setMessage)
   const { versions, view } = state
 
+  // One image per size: the images a size shows, one per card.
+  const setSlots = (sizeId, slots) => setState((s) => ({ ...s, sizeImages: { ...s.sizeImages, [sizeId]: slots } }))
   const setView = (change) => setState((s) => ({ ...s, view: { ...s.view, ...change } }))
 
   // Until a theme is chosen, follow the system's.
@@ -110,6 +115,7 @@ export default function App() {
 
   // "feed" shows the CSV rows; the other sets show every image on preset sizes.
   const set = view.set === 'feed' && !feed ? 'template' : view.set
+  const perSize = set !== 'feed' && view.imageMode === 'each'
   const presets = SIZES.filter((size) => size.set === (set === 'feed' ? 'template' : set))
   const cards = set === 'feed' ? feedCards(state, images, editRows(feed, state.content), presets) : sizeCards(state, images, presets)
   // Proposals are compared with the current position in a pop-up until approved.
@@ -159,7 +165,9 @@ export default function App() {
     .filter((card) => !blanked(card.data))
     .sort(previewOrder(sortBy))
   // One image is a single group, so its sizes sit side by side instead of one per heading.
-  const groups = Map.groupBy(shown, (card) => only?.name ?? groupName(card, sortBy))
+  // Likewise one image per size, where each size has a single card.
+  const together = only?.name ?? (perSize && sortBy === 'size' ? 'One image per size' : undefined)
+  const groups = Map.groupBy(shown, (card) => together ?? groupName(card, sortBy))
 
   // `as` stands the file in for an image the feed names differently. `ask` opens the size choice.
   const addImages = async (files, as, ask = true) => {
@@ -324,6 +332,10 @@ export default function App() {
 
   const dropImages = (event) => {
     event.preventDefault()
+    if (empty && !route) {
+      setMessage('Choose a route first.')
+      return
+    }
     addImages([...event.dataTransfer.files].filter((file) => file.type.startsWith('image/')))
   }
 
@@ -447,6 +459,25 @@ export default function App() {
     onFeed: addFeed,
   }
 
+  // The route picked at the start, and what it uses that isn't loaded yet.
+  const route = ROUTES.find((r) => r.id === view.route)
+  const stillNeeded = (route?.needs ?? [])
+    .filter((key) => !pickers.loaded[key])
+    .map((key) => ({ images: 'images', template: 'template folder', feed: 'feed' })[key])
+  // The start page stays until everything the route uses is added. Once through, later removals
+  // don't send the user back.
+  const ready = Boolean(route) && !stillNeeded.length
+  const starting = empty || (Boolean(route) && !view.started && !ready)
+  useEffect(() => {
+    if (ready && !view.started) setState((s) => ({ ...s, view: { ...s.view, started: true } }))
+  }, [ready, view.started, setState])
+  // What each large card on the start page already holds.
+  const added = {
+    images: versions.length > 0 && `${versions.length} ${versions.length === 1 ? 'image' : 'images'} added`,
+    template: template?.name,
+    feed: feed && state.feed.name,
+  }
+
   const cardProps = (card) => ({
     // GRADIENT-OFF
     // shade: red && card.key === shading && state.gradients[card.key]
@@ -499,9 +530,9 @@ export default function App() {
     <div className={['panel', view.afterOnly && 'afteronly', view.focus && 'focus', view.zoom && 'zoomed'].filter(Boolean).join(' ')}
       style={{ '--zoom': view.zoom / 100 }}>
       <div className="panel-header">
-        <div className={empty ? 'spacer' : 'dropzone'} onDragOver={(e) => e.preventDefault()} onDrop={dropImages}>
-          {!empty && <Pickers {...pickers} />}
-          {!empty && <span className="hint">or drag &amp; drop images here</span>}
+        <div className={starting ? 'spacer' : 'dropzone'} onDragOver={(e) => e.preventDefault()} onDrop={dropImages}>
+          {!starting && <Pickers {...pickers} />}
+          {!starting && <span className="hint">or drag &amp; drop images here</span>}
         </div>
         <button type="button" className="icon-button" aria-label="Help" title="How to use" onClick={() => setHelpOpen(true)}>
           <QuestionMarkCircleIcon className="icon" />
@@ -521,16 +552,20 @@ export default function App() {
         </Menu>
       </div>
 
-      {empty && (
+      {starting && (
         <div className="start" onDragOver={(e) => e.preventDefault()} onDrop={dropImages}>
-          <h1>Start with your images</h1>
-          <div className="start-cards">
-            <Pickers large {...pickers} />
-          </div>
+          <h1>Choose your route</h1>
+          <RouteChoice value={view.route} onChoose={({ id, mode }) => { setMessage(''); setView({ route: id, imageMode: mode, started: false }) }} />
+          {route && (
+            <div className="start-cards">
+              <Pickers large {...pickers} route={route} added={added} />
+            </div>
+          )}
+          {!empty && <p className="still-needed" role="status">Still to add: {stillNeeded.join(', ')}</p>}
         </div>
       )}
 
-      {!empty && (
+      {!starting && (
       <div className="bar">
         {feed && (
           <nav className="tabs">
@@ -541,6 +576,14 @@ export default function App() {
         {!showTable && (
           <>
             <Menu align="left" label={<>Sizes: {!pickedCount ? 'none' : pickedCount === sizes.length ? 'All' : `${pickedCount} of ${sizes.length}`}</>}>
+              <label className="field">
+                Images:
+                <select value={view.imageMode} disabled={set === 'feed'} title={set === 'feed' ? 'Feed rows keep their own image' : undefined}
+                  onChange={(e) => { setProposal({}); setView({ imageMode: e.target.value, route: '' }) }}>
+                  {!view.imageMode && <option value="">Choose…</option>}
+                  {IMAGE_MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
               <label className="field">
                 From:
                 <select value={set} onChange={(e) => { setProposal({}); setView({ set: e.target.value }) }}>
@@ -667,12 +710,13 @@ export default function App() {
 
       {message && <p className="status" role="status">{message}</p>}
 
-      {!empty && (
+      {!starting && (
+      <>
       <p className="status loaded">
         <strong>Template:</strong> {template ? template.name : 'none'} · <strong>Feed:</strong>{' '}
         {feed ? <>{state.feed.name} <span className="row-count">({feed.rows.length} rows)</span></> : 'none'}
+        {stillNeeded.length > 0 && <span className="still-needed"> · Still to add for your route: {stillNeeded.join(', ')}</span>}
       </p>
-      )}
       {set === 'feed' && !template && <p className="edited">Add the template folder to see rows with copy, logo and safe-zone guide.</p>}
       {unnamed.length > 0 && <p className="bad">No image named in row {unnamed.join(', ')}.</p>}
 
@@ -729,18 +773,23 @@ export default function App() {
       {[...groups].map(([name, list]) => (
         <section key={name}>
           <h2>{name}</h2>
-          <div className={only ? 'group wrap' : 'group'}>
+          <div className={together ? 'group wrap' : 'group'}>
             {list.map((card) => (
               <Card key={card.key} card={card} {...cardProps(card)} onMark={() => setMarking(card.versionId)}
                 onViewInFeed={card.data ? () => viewInFeed(card.key) : undefined}
                 found={card.key === spot}
                 onEdit={card.data || template ? () => setEditing(card.key) : undefined}
+                choices={listed}
+                onChoose={perSize ? (versionId) => setSlots(card.size.id, card.slots.map((id, i) => (i === card.slot ? versionId : id))) : undefined}
+                onSlots={(slots) => setSlots(card.size.id, slots)}
                 /* GRADIENT-OFF: shading={card.key === shading} onGradient={() => { setRed(false); setShading(card.key) }} */ />
             ))}
           </div>
         </section>
       ))}
         </>
+      )}
+      </>
       )}
     </div>
     {/* GRADIENT-OFF
@@ -778,7 +827,7 @@ export default function App() {
     {(helpOpen || !view.helpSeen) && (
       <HelpDialog onClose={() => { setHelpOpen(false); setView({ helpSeen: true }) }} />
     )}
-    {choosing && sizes.length > 0 && (
+    {choosing && !starting && sizes.length > 0 && (
       <SizeDialog
         sizes={sizes}
         chosen={view.chosenSizes}

@@ -77,7 +77,11 @@ in IndexedDB.
 
 ## Layout
 
-- **First visit:** with nothing loaded, three large cards stand in for the top box and toolbar.
+- **First visit:** with nothing loaded, the start page asks for a route, then shows only that route's
+  file cards: (1) one image for all sizes, images only; (2) one image per size, images only; (3) one
+  image per size with the template; (4) one image for all with the template; (5) template, feed and
+  its images. The page stays until everything the route needs is added,
+  ticking each card; then the top box and toolbar take over.
 - **Top box:** Add images, Template folder, Feed. Images can also be dropped there. Beside it are the
   help (**?**, which also opens on the first visit), light / dark button and **…** (Load positions, Clear everything).
 - **Toolbar:** Previews / Feed table, **Sizes** (which set, and tick the ones you need) and
@@ -104,6 +108,15 @@ added are dashed lines (the button counts them as **missing**): pick or drop the
 The dashed car box follows `ad_platform` (from the row). On 1440x2560 it differs
 for Default, Meta Stories - OLD, Meta Stories & Reels, TikTok and Google Ad; Google Ad also changes
 1440x1440 and 1440x1800.
+
+## One image for all sizes, or one per size
+
+The route chosen on the start page sets it, and can change it under **Sizes > Images**. With
+**One image per size**, a size starts with a card for each file whose name states it (such as
+`car_1440x1800.jpg`), or one empty card. Choose the image on the card; **Same size, another image**
+adds the size again for a different image, and the bin removes that card.
+It applies to Template and Social sizes;
+feed rows keep their own `imgBackground`.
 
 ## Choosing sizes
 
