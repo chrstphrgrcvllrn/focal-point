@@ -1,0 +1,61 @@
+// Editing one banner's content: a feed row's cells, or template fields for a size without a feed.
+
+// A feed with the edited cells applied to its rows. `content` is rowKey -> {columnIndex: value}.
+export function editRows(parsed, content) {
+  return parsed.rows.map((row) => {
+    const edits = content[row.key]
+    if (!edits) return row
+    const data = { ...row.data }
+    for (const [column, value] of Object.entries(edits)) {
+      for (const key of parsed.keys[column] ?? []) data[key] = value
+    }
+    return { ...row, data }
+  })
+}
+
+const FIRST = ['copyHeading', 'copyLegal', 'imgBackground', 'ad_platform']
+const rank = (name) => {
+  const i = FIRST.indexOf(name)
+  if (i >= 0) return i
+  return name.startsWith('naming_') ? 100 : 50
+}
+
+// Hoxton arrays are written in feeds by their label.
+function control(name, config) {
+  const type = config[name]?.type
+  if (type === 'array') return { type: 'select', options: config[name].value.map((o) => o.label) }
+  if (name === 'imgBackground') return { type: 'image' }
+  if (type === 'css' || type === 'text' || /^copy|^css_/i.test(name)) return { type: 'area' }
+  return { type: 'line' }
+}
+
+// These identify the row or are set by dragging.
+const LOCKED = /^(template|size|width x height|version name|naming_adversion|focalpoint)\b/i
+
+export function feedFields(parsed, row, edits, config) {
+  return parsed.table[parsed.header]
+    .map((label, column) => {
+      const keys = parsed.keys[column]
+      if (!keys || LOCKED.test(label.trim())) return null
+      // The template's name for the column, which a matrix sheet may call something else.
+      const name = keys.find((key) => config[key]) ?? keys.at(-1)
+      const original = row.data[keys[0]] ?? ''
+      return { id: String(column), name, label: label.trim(), original, value: edits?.[column] ?? original, ...control(name, config) }
+    })
+    .filter(Boolean)
+    .sort((a, b) => rank(a.name) - rank(b.name))
+}
+
+const TEMPLATE_FIELDS = [
+  'copyHeading', 'copyLegal', 'colorHeading', 'colorLegal', 'shadowHeading', 'shadowLegal',
+  'layoutOption', 'templateLayout', 'textFont', 'css_version',
+]
+
+export function templateFields(edits, config) {
+  return TEMPLATE_FIELDS.filter((name) => config[name]).map((name) => {
+    const { type, value } = config[name]
+    // Without a feed the template keeps its own copy, so unedited fields are left out.
+    const original = type === 'array' ? '' : String(value ?? '')
+    return { id: name, name, label: name, original, value: edits?.[name] ?? original, ...control(name, config) }
+  })
+}

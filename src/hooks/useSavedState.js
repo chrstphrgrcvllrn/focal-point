@@ -1,0 +1,31 @@
+import { useEffect, useState } from 'react'
+import { upgrade } from '../lib/gradient.js'
+import { loadState, saveState } from '../lib/storage.js'
+
+const initial = () => ({
+  versions: [], // one per image: { id, imageId, name }
+  gradients: {}, // card or row key -> ::before and ::after layers (see lib/gradient.js)
+  content: {}, // card or row key -> edited fields
+  marks: {}, // versionId -> car box or point, as fractions of the image
+  refs: [], // positions loaded from a reference file
+  moved: {}, // versionId -> sizeId -> position
+  feed: null, // { name, text } of the uploaded CSV
+  feedMoved: {}, // feed row key -> position
+  view: { zoom: 0, theme: '', filterPanel: false, focus: false, image: '', carArea: true, adPlatform: '', tab: 'previews', showMark: true, guides: { safe: true, car: false, grid: false }, set: 'template', afterOnly: true, sortBy: 'size', showCss: true, size: '', step: 10 },
+})
+
+export function useSavedState(onError) {
+  const [state, setState] = useState(() => {
+    const saved = { ...initial(), ...loadState() }
+    const gradients = Object.fromEntries(Object.entries(saved.gradients).map(([key, value]) => [key, upgrade(value)]))
+    return { ...saved, gradients, view: { ...initial().view, ...saved.view } }
+  })
+
+  useEffect(() => {
+    if (!saveState(state)) {
+      onError('Settings could not be saved. Browser storage may be full or blocked.')
+    }
+  }, [state, onError])
+
+  return [state, setState, initial]
+}
