@@ -25,6 +25,7 @@ import Toast from './components/Toast.jsx'
 // import GradientDrawer from './components/GradientDrawer.jsx'
 import HelpDialog from './components/HelpDialog.jsx'
 import MarkDialog from './components/MarkDialog.jsx'
+import HideNoImage from './components/HideNoImage.jsx'
 import Menu from './components/Menu.jsx'
 import MissingFile from './components/MissingFile.jsx'
 import Pickers from './components/Pickers.jsx'
@@ -43,6 +44,7 @@ import { undoMessage } from './lib/undoMessage.js'
 import { groupName, previewOrder } from './lib/previewSort.js'
 import { arrangeRows, insertRow, originalList, removeRow, setAddedCell } from './lib/rows.js'
 import { positionFor } from './lib/focal.js'
+import { imageElements, isNoImage, usesNoImage } from './lib/noimage.js'
 // GRADIENT-OFF
 // import { parseCss, redden } from './lib/gradient.js'
 import { findImage } from './lib/template.js'
@@ -132,7 +134,7 @@ export default function App() {
   // )
   const rowShades = {} // nothing is drawn or written while gradients are off
   const feedEdits = feed ? applyEdits(feed, state.feedMoved, rowShades, state.content).edits.length : 0
-  const missing = [...new Set(cards.filter((c) => c.data && !c.image && c.name).map((c) => c.name))]
+  const missing = [...new Set(cards.filter((c) => c.data && !c.image && c.name && !isNoImage(c.name)).map((c) => c.name))]
   const unnamed = cards.filter((c) => c.data && !c.name).map((c) => c.row)
 
   // The Image checkboxes: every added image, and the rows still waiting for one ('').
@@ -148,8 +150,13 @@ export default function App() {
   const only = imageFilter && ticked.length === 1 ? ticked[0] : null
   // Only a feed has Version Names; without one, an older or unusable choice falls back to image.
   const sortBy = ['size', 'image'].includes(view.sortBy) ? view.sortBy : set === 'feed' ? 'name' : 'image'
+  // Banners using noimage.png in the ticked image elements can be hidden.
+  const elements = set === 'feed' ? imageElements(feed) : []
+  const hideIn = view.hideNoImageIn ?? []
+  const blanked = (data) => Boolean(data) && usesNoImage(data, hideIn)
   const shown = picked
     .filter((card) => !hidden.includes(card.versionId ?? ''))
+    .filter((card) => !blanked(card.data))
     .sort(previewOrder(sortBy))
   // One image is a single group, so its sizes sit side by side instead of one per heading.
   const groups = Map.groupBy(shown, (card) => only?.name ?? groupName(card, sortBy))
@@ -347,12 +354,13 @@ export default function App() {
     const { body } = applyView([{ cells: table[index], index }], shownColumns, title, null, view.tableFilters)
     setSpot(null)
     setJump(key)
-    setView({ tab: 'table', tableSheet: '', ...(body.length ? {} : { tableFilters: {} }) })
+    const blank = usesNoImage(editRows(feed, state.content).find((row) => row.key === key).data, view.hideNoImageRowsIn ?? [])
+    setView({ tab: 'table', tableSheet: '', ...(body.length ? {} : { tableFilters: {} }), ...(blank ? { hideNoImageRowsIn: [] } : {}) })
   }
 
   // The other way round: opens Previews at a table row's banner, showing it if it was filtered out.
   const viewInPreviews = (key) => {
-    const row = feed.rows.find((r) => r.key === key)
+    const row = editRows(feed, state.content).find((r) => r.key === key)
     const size = `${row.width}x${row.height}`
     const ticked = view.chosenSizes.includes(size)
     const image = findImage(row.data.imgBackground, state.versions)
@@ -362,6 +370,7 @@ export default function App() {
       tab: 'previews',
       set: 'feed',
       ...(ticked ? {} : { chosenSizes: [...view.chosenSizes, size] }),
+      ...(usesNoImage(row.data, view.hideNoImageIn ?? []) ? { hideNoImageIn: [] } : {}),
       ...(hiddenByImage ? { hiddenImages: hidden.filter((id) => id !== (image?.id ?? '')) } : {}),
     })
     if (!ticked) notify({ text: `Ticked ${size} under Sizes so this preview shows.`, ms: 4000 })
@@ -567,6 +576,10 @@ export default function App() {
                 {files}
               </div>
             </Menu>
+            {elements.length > 0 && (
+              <HideNoImage chosen={hideIn} onChange={(names) => setView({ hideNoImageIn: names })}
+                options={elements.map(({ name }) => ({ name, count: picked.filter((card) => card.data && usesNoImage(card.data, [name])).length }))} />
+            )}
             <div className="sort-by">
               <span aria-hidden="true">Sort by:</span>
               <div className="zoom" role="group" aria-label="Sort by">
@@ -691,6 +704,9 @@ export default function App() {
           frozen={view.frozenColumns} onFrozen={(frozenColumns) => setView({ frozenColumns })}
           hidden={view.hiddenColumns} onHidden={(hiddenColumns) => setView({ hiddenColumns })}
           sort={view.tableSort} filters={view.tableFilters} onView={setView}
+          onContent={(content) => setState((s) => ({ ...s, content }))}
+          hideNoImage={view.hideNoImageRowsIn ?? []}
+          noImagePath={view.noImagePath ?? ''} onNoImagePath={(noImagePath) => setView({ noImagePath })}
           onReset={undoEdit} />
       ) : (
         <>
@@ -700,7 +716,9 @@ export default function App() {
           <button type="button" className="btn btn-primary" onClick={() => setChoosing(true)}>Select sizes</button>
         </div>
       )}
-      {imageFilter && pickedCount > 0 && !shown.length && <p>No previews use the ticked images.</p>}
+      {pickedCount > 0 && picked.length > 0 && !shown.length && (
+        <p>{imageFilter ? 'No previews use the ticked images.' : 'Every preview uses noimage.png and is hidden.'}</p>
+      )}
       {shown.length > 0 && (
         <p className="total">
           <strong>{shown.length}</strong>

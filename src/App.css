@@ -559,3 +559,32 @@ input[type='checkbox'] { width: 20px; height: 20px; flex-shrink: 0; margin: 0 2p
 .guide-toggles button { min-width: 38px; padding: 0 9px; color: var(--text-3); }
 .guide-toggles button.yellow[aria-pressed="true"] .icon { color: #ca8a04; }
 .guide-toggles .icon { width: 18px; height: 18px; }
+
+.platform-sizes { display: block; }
+.table-bar .row-add { display: inline-flex; gap: 4px; align-items: center; }
+.no-image { margin-top: 4px; color: var(--text-3); font-size: 11px; font-weight: 600; }
+
+/* Choosing the rows for noimage.png. */
+dialog.noimage { width: min(640px, 94vw); max-height: 86vh; padding: 0; }
+dialog.noimage[open] { display: flex; flex-direction: column; }
+.noimage header { display: grid; gap: 8px; justify-items: start; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.noimage header p { margin: 0; color: var(--text-3); font-size: 12px; }
+.noimage-list { overflow-y: auto; min-height: 120px; padding: 4px 8px; }
+.noimage-list h3 { margin: 6px 0 0; font-size: 13px; border-top: 1px solid var(--line); padding-top: 6px; }
+.noimage-all { font-weight: 700; }
+.noimage-row { padding-left: 38px; font-size: 12px; }
+.noimage-row span { overflow: hidden; text-overflow: ellipsis; }
+.noimage-row em { margin-left: auto; color: var(--warn); font-size: 11px; }
+.noimage footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+.noimage footer .bad { margin-right: auto; font-size: 12px; }
+
+.noimage-path { display: grid; gap: 4px; width: 100%; font-size: 12px; font-weight: 700; }
+.noimage-path input { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: 400 13px ui-monospace, monospace; }
+.noimage header .bad { color: var(--bad); }
+.noimage-need { margin-right: auto; color: var(--text-3); font-size: 12px; }
+
+.table-bar .row-add[aria-pressed='true'] { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand-text); }
+
+.noimage-elements { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; border: 0; font-size: 12px; }
+.noimage-elements legend { padding: 0 0 4px; font-weight: 700; }
+.noimage-elements label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }

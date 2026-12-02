@@ -112,6 +112,15 @@ choice any time under **Sizes**.
 
 ## Feed table
 
+**Set noimage.png…** lists the rows whose platform (read from the Version Name) doesn't use their
+size, one platform at a time and grouped by size. Tick the **image elements** to write (the sheet's
+`img…` columns), enter the **Hoxton path of noimage.png** (kept for next time), tick the rows you
+want, then apply. Meta uses 1440x1440, 1440x1800 and 1440x2560; LinkedIn 1200x628, 1200x1200 and
+1200x1600; Pinterest 1000x1500. A row's undo arrow takes it back; the download includes it.
+
+**Hide**, on both Previews and the Feed table, hides whatever uses noimage in the ticked image
+elements. The two are ticked separately.
+
 Click a cell to edit it (Enter saves, Escape cancels, Shift+Enter adds a line). The previews and the
 download follow. With the template loaded, its array fields (such as `ad_platform`) are dropdowns.
 The button in each column heading sorts and filters by that column (screen only; the download keeps

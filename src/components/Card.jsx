@@ -19,6 +19,7 @@ import Stage from './Stage.jsx'
 import { describe, needsExtension } from '../lib/extension.js'
 import { editedElements } from '../lib/content.js'
 import { markStyle } from '../lib/focal.js'
+import { isNoImage } from '../lib/noimage.js'
 // GRADIENT-OFF
 // import { hasGradient, previewCss } from '../lib/gradient.js'
 import { clampScale, toCss } from '../lib/position.js'
@@ -97,7 +98,9 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
         </figure>
         <div className="info">
           {heading}
-          <div className="bad">{card.name ? `Add image: ${card.name}` : 'This row names no image'}</div>
+          {isNoImage(card.name)
+            ? <div className="no-image">{card.name}: no background on purpose</div>
+            : <div className="bad">{card.name ? `Add image: ${card.name}` : 'This row names no image'}</div>}
           {editedList()}
         </div>
       </div>

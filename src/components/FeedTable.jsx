@@ -1,18 +1,25 @@
-import { ArrowUturnLeftIcon, DocumentDuplicateIcon, EyeIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { NO_IMAGE, imageElements, isNoImage, needsNoImage, setNoImage, unusedRows } from '../lib/noimage.js'
+import { ArrowUturnLeftIcon, DocumentDuplicateIcon, EyeIcon, PlusIcon, TrashIcon, NoSymbolIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import Cell from './Cell.jsx'
 import ColumnMenu from './ColumnMenu.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { useFrozenColumns } from '../hooks/useFrozenColumns.js'
 import { useColumnWidths } from '../hooks/useColumnWidths.jsx'
+import HideNoImage from './HideNoImage.jsx'
 import Menu from './Menu.jsx'
+import NoImageDialog from './NoImageDialog.jsx'
 import RowHeight from './RowHeight.jsx'
 import { applyEdits } from '../lib/feed.js'
 import { applyView, columnValues, letters } from '../lib/tableView.js'
 
 const NAME_HUES = [215, 140, 285, 350, 180, 255, 320, 100]
 
-export default function FeedTable({ feed, moved, gradients, content, config, hidden, onHidden, sort, filters, onView, onEdit, onReset, onAdd, onDelete, onUndoRows, undoCount, rowHeight, widths, onWidths, frozen, onFrozen, jump, onJumped, onPreview }) {
+export default function FeedTable({ feed, moved, gradients, content, config, hidden, onHidden, sort, filters, onView, onEdit, onReset, onAdd, onDelete, onUndoRows, undoCount, rowHeight, widths, onWidths, frozen, onFrozen, jump, onJumped, onPreview, onContent, noImagePath, onNoImagePath, hideNoImage }) {
+  const elements = imageElements(feed)
+  const [asking, setAsking] = useState(false) // the noimage.png pop-up
+  const unused = unusedRows(feed, content)
+  const toSet = unused.some((row) => needsNoImage(row.data, elements.map((element) => element.name)))
   const [editedOnly, setEditedOnly] = useState(false)
   const [fresh, setFresh] = useState(null) // key of the row just added, to scroll to
   const wrap = useRef(null)
@@ -63,7 +70,12 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
     onHidden(titles)
   }
   const all = table.map((cells, index) => ({ cells, index })).slice(feed.header + 1)
-  const shown = applyView(all.filter((row) => !editedOnly || changed.has(row.index) || added.has(row.index)), visible, title, sort, filters)
+  // Rows using noimage.png can be hidden from the table; the download keeps them.
+  const uses = (row, name) => keys.has(row.index) && isNoImage(row.cells[elements.find((e) => e.name === name)?.column] ?? '')
+  const listed = all
+    .filter((row) => !editedOnly || changed.has(row.index) || added.has(row.index))
+    .filter((row) => !hideNoImage.some((name) => uses(row, name)))
+  const shown = applyView(listed, visible, title, sort, filters)
   const { body } = shown
 
   // A blank row would be hidden by a filter, so those are cleared first.
@@ -100,6 +112,20 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
           <button type="button" className="row-add" onClick={onUndoRows}>
             <ArrowUturnLeftIcon className="icon small" />Undo row change
           </button>
+        )}
+        {toSet && (
+          <button type="button" className="row-add" onClick={() => setAsking(true)}>
+            <NoSymbolIcon className="icon small" />Set {NO_IMAGE}…
+          </button>
+        )}
+        {elements.length > 0 && (
+          <HideNoImage chosen={hideNoImage} onChange={(names) => onView({ hideNoImageRowsIn: names })}
+            options={elements.map(({ name }) => ({ name, count: all.filter((row) => uses(row, name)).length }))} />
+        )}
+        {asking && (
+          <NoImageDialog rows={unused} elements={elements} path={noImagePath} onPath={onNoImagePath}
+            onApply={(rows, columns, path) => { onContent(setNoImage(feed, content, rows, columns, path)); setAsking(false) }}
+            onClose={() => setAsking(false)} />
         )}
         <RowHeight value={rowHeight} onChange={(height) => onView({ rowHeight: height })} />
         {columnWidths.sized && (
@@ -221,7 +247,7 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
           }}
         />
       )}
-      {!body.length && <p>{shown.filtered ? 'No rows match these filters.' : 'No rows edited yet.'}</p>}
+      {!body.length && <p>{shown.filtered ? 'No rows match these filters.' : editedOnly ? 'No rows edited yet.' : 'Every row uses noimage.png and is hidden.'}</p>}
     </section>
   )
 }
