@@ -21,7 +21,7 @@ npm run build
    or pinch / ⌘-scroll.
 4. A size the image can't fill gets a red background and the pixels to add; the others say nothing. Each image gets one combined figure, in its own
    pixels, with an AI prompt and a padded PNG to outpaint.
-5. Copy the edited CSS, or the CSS for everything shown.
+5. Copy a size’s CSS with the icon in the corner of its code block.
 
 Before is the loaded position; Reset returns to it.
 
@@ -59,8 +59,8 @@ A row's `focalPoint` is its Before. **Download updated CSV/XLSX** rewrites `foca
 
 Each preview names the **safe zone** it uses (its `ad_platform`).
 
-**Safe-zone guides** come from the template: `ad_platform` (from the row or size, or chosen in the
-toolbar) with `safeZoneGuide` shown. This applies to the template and social sizes too once a template
+**Safe-zone guides** come from the template: `ad_platform` (from the row or size)
+with `safeZoneGuide` shown. This applies to the template and social sizes too once a template
 is loaded. The template only has guides for some ratios, so others show none.
 
 The template's scripts are not run. The app applies copy, colours, shadows, platform and layout
@@ -77,26 +77,26 @@ in IndexedDB.
 - **Top box:** Add images, Template folder, Feed. Images can also be dropped there. Beside it are the
   help (**?**, which also opens on the first visit), light / dark button and **…** (Load positions, Clear everything).
 - **Toolbar:** Previews / Feed table, **Sizes** (which set, and tick the ones you need) and
-  **Sort & Filter** on the left (sort by image, size or, with a feed, Version Name). The image cards
-  move into that panel while it is open. **View** (guides, After
-  only, Show CSS, ad_platform, arrow step), **Focus**, **Copy CSS** and the download on
-  the right.
+  **Files** (the images) on the left, then **Sort by**
+  Image, Size or, with a feed, Version Name. **View** (guides, After
+  only, Show CSS, arrow step), **Focus** on the right. The
+  download is on the Feed table tab.
 
 ## Preview size
 
-**25% / 50% / 75% / 100%** show each banner at that share of its real pixels; **Default** fits it to
+**View − / +** steps through the preview sizes. **25% / 50% / 75% / 100%** show each banner at that share of its real pixels; **Default** fits it to
 its card.
 
-## Image cards
+## Files
 
-One card per image, with a thumbnail and a verdict (**Enough** or **Extend n of m**). Click a card to
-show only that image. **…** has Mark car / focal point, Copy AI prompt, Download PNG to extend and
-Remove. Images the feed names but you haven't added appear as dashed cards: pick or drop the file
-there.
+**Files** lists each image with a tick box, thumbnail and verdict (**Enough** or **Extend n of m**).
+Untick an image to hide its previews; **Select all** ticks or unticks everything. **…** has Mark car /
+focal point, Copy AI prompt, Download PNG to extend and Remove. Images the feed names but you haven't
+added are dashed lines (the button counts them as **missing**): pick or drop the file there.
 
 ## Yellow line
 
-The dashed car box follows `ad_platform` (from the row, or the **View** choice). On 1440x2560 it differs
+The dashed car box follows `ad_platform` (from the row). On 1440x2560 it differs
 for Default, Meta Stories - OLD, Meta Stories & Reels, TikTok and Google Ad; Google Ad also changes
 1440x1440 and 1440x1800.
 

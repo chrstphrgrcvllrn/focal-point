@@ -22,12 +22,12 @@ import { markStyle } from '../lib/focal.js'
 // import { hasGradient, previewCss } from '../lib/gradient.js'
 import { clampScale, toCss } from '../lib/position.js'
 
-export default function Card({ card, shade, step, showCss, template, platform, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found }) {
+export default function Card({ card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found }) {
   const { image, box, size, title, row, before, after, edited, extension, data, content: fields, proposed } = card
   const label = `${title} ${size.label}`
-  // The ad_platform that picks this banner's safe zone: chosen under View, else the row's, else the size's.
-  const adPlatform = platform || data?.ad_platform || size.platform || 'Default'
-  const from = platform ? 'chosen under View' : data?.ad_platform ? 'from this row’s ad_platform' : 'this size’s default'
+  // The ad_platform that picks this banner's safe zone: the row's, else the size's.
+  const adPlatform = data?.ad_platform || size.platform || 'Default'
+  const from = data?.ad_platform ? 'from this row’s ad_platform' : 'this size’s default'
 
   const preview = (position) =>
     template ? (
@@ -52,10 +52,9 @@ export default function Card({ card, shade, step, showCss, template, platform, g
         {row ? `Row ${row} · ` : ''}
         {size.label}
       </b>
-      <div className="safe-name" title={`ad_platform ${from}`}>
-        Safe zone: <span>{adPlatform}</span>
-        {platform && ' (from View)'}
-      </div>
+      <span className="safe-name" title={`ad_platform ${from}`}>
+        {' • '}Safe zone: <span>{adPlatform}</span>
+      </span>
     </>
   )
 

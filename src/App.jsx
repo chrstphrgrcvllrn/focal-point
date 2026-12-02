@@ -1,16 +1,15 @@
 import {
   ArrowDownTrayIcon,
-  ClipboardDocumentIcon,
   EllipsisHorizontalIcon,
   EyeIcon,
-  FunnelIcon,
   MapPinIcon,
   MoonIcon,
   QuestionMarkCircleIcon,
   SunIcon,
   TrashIcon,
   ViewfinderCircleIcon,
-  XMarkIcon,
+  MinusIcon,
+  PlusIcon,
 } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Card from './components/Card.jsx'
@@ -43,10 +42,13 @@ import { positionFor } from './lib/focal.js'
 // GRADIENT-OFF
 // import { parseCss, redden } from './lib/gradient.js'
 import { findImage } from './lib/template.js'
-import { parseReference, toCss } from './lib/position.js'
+import { parseReference } from './lib/position.js'
 import './App.css'
 
-const byCreative = (a, b) => (a.row ?? Infinity) - (b.row ?? Infinity) || a.order - b.order
+// Preview sizes from smallest to biggest, as − and + step through them. 0 is Default (fit),
+// which for most sizes lands between 25% and 50% of real pixels.
+const ZOOMS = [25, 0, 50, 75, 100]
+
 
 const without = (object, key) => {
   const { [key]: _, ...rest } = object
@@ -140,7 +142,6 @@ export default function App() {
   const imageFilter = hidden.length > 0
   const ticked = imageChoices.filter((choice) => !hidden.includes(choice.id))
   const only = imageFilter && ticked.length === 1 ? ticked[0] : null
-  const showOnly = (id) => imageChoices.filter((choice) => choice.id !== id).map((choice) => choice.id)
   // Only a feed has Version Names; without one, an older or unusable choice falls back to image.
   const sortBy = ['size', 'image'].includes(view.sortBy) ? view.sortBy : set === 'feed' ? 'name' : 'image'
   const shown = picked
@@ -148,7 +149,6 @@ export default function App() {
     .sort(previewOrder(sortBy))
   // One image is a single group, so its sizes sit side by side instead of one per heading.
   const groups = Map.groupBy(shown, (card) => only?.name ?? groupName(card, sortBy))
-  const edited = picked.filter((card) => card.edited)
 
   // `as` stands the file in for an image the feed names differently. `ask` opens the size choice.
   const addImages = async (files, as, ask = true) => {
@@ -305,15 +305,6 @@ export default function App() {
     }
   }
 
-  const copy = async (list) => {
-    const text = [...list]
-      .filter((c) => c.image)
-      .sort(byCreative)
-      .map((c) => `/* ${c.row ? `row ${c.row} - ` : ''}${c.size.label} - ${c.name} */\n${toCss(c.after)}`)
-      .join('\n\n')
-    await copyText(text, 'CSS copied to clipboard.')
-  }
-
   const addMissing = (file, name) => {
     const matches = findImage(name, [{ name: file.name }])
     const standIn = !matches && window.confirm(`The feed asks for ${name}.\n\nUse ${file.name} for it?`)
@@ -452,7 +443,6 @@ export default function App() {
     showCss: view.showCss,
     onCopyCss: (css) => copyText(css, 'CSS copied to clipboard.'),
     template,
-    platform: view.adPlatform,
     guides: view.guides,
     mark: state.marks[card.versionId],
     showMark: view.showMark,
@@ -460,33 +450,28 @@ export default function App() {
     onReset: () => reset(card),
   })
 
-  // One card per image, and one per image the feed still needs.
+  // One line per image, and one per image the feed still needs.
   const files = (
     <ul className="files">
-      {versions
-        .filter((version) => images[version.imageId])
-        .map((version) => (
-          <Summary key={version.id} version={version} image={images[version.imageId]}
-            cards={picked.filter((c) => c.versionId === version.id)}
-            noSizes={!pickedCount}
-            // In Sort & Filter each card is ticked on its own; above the previews it shows just that image.
-            toggle={view.filterPanel}
-            selected={view.filterPanel ? !hidden.includes(version.id) : only?.id === version.id}
-            onShowOnly={() => setView({
-              hiddenImages: view.filterPanel
-                ? hidden.includes(version.id) ? hidden.filter((id) => id !== version.id) : [...hidden, version.id]
-                : only?.id === version.id ? [] : showOnly(version.id),
-            })}
-            onMark={() => setMarking(version.id)}
-            onRemove={() => removeVersion(version)} onMessage={setMessage} onCopy={copyText} />
-        ))}
+      {listed.map((version) => (
+        <Summary key={version.id} version={version} image={images[version.imageId]}
+          cards={picked.filter((c) => c.versionId === version.id)}
+          noSizes={!pickedCount}
+          selected={!hidden.includes(version.id)}
+          onToggle={() => setView({
+            hiddenImages: hidden.includes(version.id) ? hidden.filter((id) => id !== version.id) : [...hidden, version.id],
+          })}
+          onMark={() => setMarking(version.id)}
+          onRemove={() => removeVersion(version)} onMessage={setMessage} onCopy={copyText} />
+      ))}
       {missing.map((name) => (
         <MissingFile key={name} name={name} onFile={(file) => addMissing(file, name)} />
       ))}
     </ul>
   )
+  const shownFiles = listed.filter((version) => !hidden.includes(version.id)).length
 
-  const filters = imageFilter ? 1 : 0
+  const zoomAt = Math.max(0, ZOOMS.indexOf(view.zoom))
   const check = (checked, onChange, text) => (
     <label key={text} className="check">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -496,37 +481,6 @@ export default function App() {
 
   return (
     <div className={['page', !view.carArea && 'no-car-area' /* GRADIENT-OFF: , shadeCard && 'with-drawer' */].filter(Boolean).join(' ')}>
-    {view.filterPanel && !showTable && (
-      <aside className="side-panel" aria-label="Sort and filter">
-        <header>
-          <strong>Sort &amp; Filter</strong>
-          <button type="button" className="ghost" aria-label="Close sort and filter"
-            onClick={() => setView({ filterPanel: false })}><XMarkIcon className="icon" /></button>
-        </header>
-        <fieldset>
-          <legend>Sort by</legend>
-          {[['image', 'Image'], ['size', 'Size'], ...(set === 'feed' ? [['name', 'Version name']] : [])].map(([value, label]) => (
-            <label key={value}>
-              <input type="radio" name="sort" checked={sortBy === value} onChange={() => setView({ sortBy: value })} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        <section aria-label="Files">
-          <h3>Files</h3>
-          {imageChoices.length > 0 && (
-            <label className="all-images">
-              <input type="checkbox" checked={!imageFilter}
-                ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
-                onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
-              Select all
-            </label>
-          )}
-          {!listed.length && !missing.length && <p>No images yet.</p>}
-          {files}
-        </section>
-      </aside>
-    )}
     <div className={['panel', view.afterOnly && 'afteronly', view.focus && 'focus', view.zoom && 'zoomed'].filter(Boolean).join(' ')}
       style={{ '--zoom': view.zoom / 100 }}>
       <div className="panel-header">
@@ -590,17 +544,46 @@ export default function App() {
                 {!sizes.length && <p className="menu-note">Add images first.</p>}
               </fieldset>
             </Menu>
-            <button type="button" className="pill" aria-pressed={view.filterPanel}
-              onClick={() => setView({ filterPanel: !view.filterPanel })}>
-              <FunnelIcon className="icon" />Sort &amp; Filter{filters > 0 && <span className="badge">{filters}</span>}
-            </button>
+            <Menu align="left" label={<>
+              Files: {!listed.length ? 'none' : !imageFilter ? 'All' : !shownFiles ? 'none' : `${shownFiles} of ${listed.length}`}
+              {missing.length > 0 && <span className="missing-count">{missing.length} missing</span>}
+            </>}>
+              <div className="files-menu">
+                {imageChoices.length > 0 && (
+                  <label className="check all-images">
+                    <input type="checkbox" checked={!imageFilter}
+                      ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
+                      onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
+                    Select all
+                  </label>
+                )}
+                {!listed.length && !missing.length && <p className="menu-note">No images yet.</p>}
+                {files}
+              </div>
+            </Menu>
+            <div className="sort-by">
+              <span aria-hidden="true">Sort by:</span>
+              <div className="zoom" role="group" aria-label="Sort by">
+                {[['image', 'Image'], ['size', 'Size'], ...(set === 'feed' ? [['name', 'Version name']] : [])].map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={sortBy === value} onClick={() => setView({ sortBy: value })}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {/* Percent of the banner's real pixels. */}
-            <div className="zoom" role="group" aria-label="Preview size">
-              {[25, 50, 0, 75, 100].map((zoom) => (
-                <button key={zoom} type="button" aria-pressed={view.zoom === zoom} onClick={() => setView({ zoom })}>
-                  {zoom ? `${zoom}%` : 'Default'}
+            <div className="sort-by">
+              <span aria-hidden="true">View:</span>
+              <div className="zoom" role="group" aria-label="Preview size">
+                <button type="button" aria-label="Smaller previews" title="Smaller previews" disabled={zoomAt === 0}
+                  onClick={() => setView({ zoom: ZOOMS[zoomAt - 1] })}><MinusIcon className="icon small" /></button>
+                {/* The current step; clicking it goes back to Default. */}
+                <button type="button" className="zoom-value" title="Back to Default" onClick={() => setView({ zoom: 0 })}>
+                  {view.zoom ? `${view.zoom}%` : 'Default'}
                 </button>
-              ))}
+                <button type="button" aria-label="Bigger previews" title="Bigger previews" disabled={zoomAt === ZOOMS.length - 1}
+                  onClick={() => setView({ zoom: ZOOMS[zoomAt + 1] })}><PlusIcon className="icon small" /></button>
+              </div>
             </div>
           </>
         )}
@@ -619,17 +602,6 @@ export default function App() {
                   <legend>Preview</legend>
                   {check(view.afterOnly, (on) => setView({ afterOnly: on }), 'After only')}
                   {check(view.showCss, (on) => setView({ showCss: on }), 'Show CSS')}
-                  {template && (
-                    <label className="field">
-                      ad_platform:
-                      <select value={view.adPlatform} onChange={(e) => setView({ adPlatform: e.target.value })}>
-                        <option value="">{set === 'feed' ? 'From feed' : 'From size'}</option>
-                        {(template.config.ad_platform?.value ?? []).map((option) => (
-                          <option key={option.label}>{option.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
                   <label className="field">
                     Arrow step:
                     <select value={view.step} onChange={(e) => setView({ step: Number(e.target.value) })}>
@@ -643,17 +615,9 @@ export default function App() {
               <button type="button" className="pill" aria-pressed={view.focus} onClick={() => setView({ focus: !view.focus })}>
                 <ViewfinderCircleIcon className="icon" />Focus
               </button>
-              <Menu label={<><ClipboardDocumentIcon className="icon" />Copy CSS</>}>
-                <button type="button" className="menu-item" disabled={!edited.length} onClick={() => copy(edited)}>
-                  Copy edited CSS ({edited.length})
-                </button>
-                <button type="button" className="menu-item" disabled={!shown.length} onClick={() => copy(shown)}>
-                  Copy shown CSS
-                </button>
-              </Menu>
             </>
           )}
-          {(set === 'feed' || showTable) && feed && (
+          {showTable && (
             <button type="button" className="pill primary" disabled={!feedEdits && !state.rowList} onClick={downloadFeed}>
               <ArrowDownTrayIcon className="icon" />Download updated {state.feed.xlsx ? 'XLSX' : 'CSV'}
             </button>
@@ -675,9 +639,9 @@ export default function App() {
       {message && <p className="status" role="status">{message}</p>}
 
       {!empty && (
-      <p className="status">
+      <p className="status loaded">
         <strong>Template:</strong> {template ? template.name : 'none'} · <strong>Feed:</strong>{' '}
-        {feed ? `${state.feed.name} (${feed.rows.length} rows)` : 'none'}
+        {feed ? <>{state.feed.name} <span className="row-count">({feed.rows.length} rows)</span></> : 'none'}
       </p>
       )}
       {set === 'feed' && !template && <p className="edited">Add the template folder to see rows with copy, logo and safe-zone guide.</p>}
@@ -714,8 +678,6 @@ export default function App() {
           onReset={undoEdit} />
       ) : (
         <>
-      {/* The files live in Sort & Filter while it is open. */}
-      {!view.filterPanel && files}
       {sizes.length > 0 && !pickedCount && (
         <div className="no-sizes">
           <p>No sizes selected yet.</p>

@@ -4,18 +4,13 @@ import { feedCards } from './cards.js'
 
 const presets = SIZES.filter((size) => size.set === 'template')
 const row = (ad_platform) => ({ key: ad_platform, n: 1, width: 1440, height: 2560, set: 'A', data: { ad_platform } })
-const state = { versions: [], content: {}, view: { adPlatform: '' } }
+const state = { versions: [], content: {}, view: {} }
 
 describe('car box', () => {
   it('follows the row ad_platform', () => {
     const [old, reels] = feedCards(state, {}, [row('Meta Stories - OLD'), row('Meta Stories & Reels')], presets)
     expect(old.size.safe.bottom).toBe(797)
     expect(reels.size.safe.bottom).toBe(1066)
-  })
-
-  it('lets the View choice override the row', () => {
-    const [card] = feedCards({ ...state, view: { adPlatform: 'Meta Stories - OLD' } }, {}, [row('TikTok')], presets)
-    expect(card.size.safe.bottom).toBe(797)
   })
 })
 

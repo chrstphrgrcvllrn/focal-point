@@ -21,7 +21,7 @@ export const sizeCards = (state, images, sizes) =>
     const image = images[version.imageId]
     if (!image) return []
     return sizes.map((preset, sizeIndex) => {
-      const platform = state.view?.adPlatform || preset.platform || 'Default'
+      const platform = preset.platform || 'Default'
       const size = preset.set === 'template' ? { ...preset, safe: carBox(preset, platform) } : preset
       const ref = findRef(state.refs, version.name, size.id)
       const box = layoutBox(image, size)
@@ -52,7 +52,7 @@ export const feedCards = (state, images, rows, presets) =>
     const preset = presets.find((s) => s.id === id)
     // The red platform guide comes from the template itself, so only the car box is kept.
     const size = { id, label: id, width: row.width, height: row.height, safe: preset?.safe, platform: preset?.platform }
-    size.safe = carBox(size, state.view?.adPlatform || row.data.ad_platform || size.platform || 'Default')
+    size.safe = carBox(size, row.data.ad_platform || size.platform || 'Default')
     const version = findImage(row.data.imgBackground, state.versions)
     const image = version && images[version.imageId]
     const card = {
