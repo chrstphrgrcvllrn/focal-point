@@ -1,5 +1,6 @@
 import {
   ArrowDownTrayIcon,
+  CheckCircleIcon,
   ClipboardDocumentIcon,
   EllipsisHorizontalIcon,
   TrashIcon,
@@ -11,22 +12,27 @@ import { downloadPadded } from '../lib/images.js'
 import { shortName } from '../lib/names.js'
 
 // One image: its thumbnail and verdict across the sizes in the set. Clicking it filters to it.
-export default function Summary({ version, image, cards, noSizes, selected, onShowOnly, onMark, onRemove, onMessage, onCopy }) {
+export default function Summary({ version, image, cards, noSizes, selected, toggle, onShowOnly, onMark, onRemove, onMessage, onCopy }) {
   const total = combine(cards.map((c) => c.extension))
   const short = cards.filter((c) => needsExtension(c.extension))
   const stretched = Math.max(1, ...cards.map((c) => c.stretch))
   const target = extendedSize(image, total)
   const detail = short.length ? `${describe(total)}. New image size: ${target.width}x${target.height}` : ''
 
+  // `toggle`: the card ticks its own image on and off, instead of showing only that one.
+  const off = toggle && !selected
+  const action = toggle ? `Click to ${selected ? 'hide' : 'show'} this image` : selected ? 'Click to show all images' : 'Click to show only this image'
+  const name = toggle ? `Previews of ${version.name}` : selected ? 'Show all images' : `Show only ${version.name}`
+
   return (
-    <li className={selected ? 'selected' : undefined}>
+    <li className={[selected && 'selected', off && 'off'].filter(Boolean).join(' ') || undefined}>
       <button type="button" className="file-pick" aria-pressed={selected} onClick={onShowOnly}
-        aria-label={selected ? 'Show all images' : `Show only ${version.name}`}
-        title={`${version.name}\n${selected ? 'Click to show all images' : 'Click to show only this image'}`} />
+        aria-label={name} title={`${version.name}\n${action}`} />
+      {toggle && selected && <CheckCircleIcon className="file-tick" />}
       <img src={image.url} alt="" />
       <div className="file-name">{shortName(version.name)}</div>
       <div className="file-meta">
-        {image.width}×{image.height} · {cards.length} shown
+        {image.width}×{image.height} · {off ? 'hidden' : `${cards.length} shown`}
       </div>
       <div className="badges">
         {!cards.length ? (

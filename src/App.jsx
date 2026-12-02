@@ -37,6 +37,7 @@ import { editRows, feedFields, setCell, templateFields } from './lib/content.js'
 import { applyEdits, listSheets, loadFeedFile, parseFeed, updatedFeed } from './lib/feed.js'
 import { applyView } from './lib/tableView.js'
 import { undoMessage } from './lib/undoMessage.js'
+import { groupName, previewOrder } from './lib/previewSort.js'
 import { arrangeRows, insertRow, originalList, removeRow, setAddedCell } from './lib/rows.js'
 import { positionFor } from './lib/focal.js'
 // GRADIENT-OFF
@@ -45,8 +46,6 @@ import { findImage } from './lib/template.js'
 import { parseReference, toCss } from './lib/position.js'
 import './App.css'
 
-const bySizeThenRow = (a, b) =>
-  a.size.width - b.size.width || a.size.height - b.size.height || (a.row ?? 0) - (b.row ?? 0)
 const byCreative = (a, b) => (a.row ?? Infinity) - (b.row ?? Infinity) || a.order - b.order
 
 const without = (object, key) => {
@@ -130,14 +129,25 @@ export default function App() {
   const missing = [...new Set(cards.filter((c) => c.data && !c.image && c.name).map((c) => c.name))]
   const unnamed = cards.filter((c) => c.data && !c.name).map((c) => c.row)
 
-  // Ignore a saved choice once that image is gone.
-  const imageFilter = versions.some((v) => v.id === view.image && images[v.imageId]) ? view.image : ''
+  // The Image checkboxes: every added image, and the rows still waiting for one ('').
+  const listed = versions.filter((v) => images[v.imageId])
+  const imageChoices = [
+    ...listed.map((v) => ({ id: v.id, name: v.name })),
+    ...(cards.some((card) => !card.versionId) ? [{ id: '', name: 'No image yet' }] : []),
+  ]
+  // What is stored is what's unticked, so a new image shows. Ids that are gone are ignored.
+  const hidden = view.hiddenImages.filter((id) => imageChoices.some((choice) => choice.id === id))
+  const imageFilter = hidden.length > 0
+  const ticked = imageChoices.filter((choice) => !hidden.includes(choice.id))
+  const only = imageFilter && ticked.length === 1 ? ticked[0] : null
+  const showOnly = (id) => imageChoices.filter((choice) => choice.id !== id).map((choice) => choice.id)
+  // Only a feed has Version Names; without one, an older or unusable choice falls back to image.
+  const sortBy = ['size', 'image'].includes(view.sortBy) ? view.sortBy : set === 'feed' ? 'name' : 'image'
   const shown = picked
-    .filter((card) => !imageFilter || card.versionId === imageFilter)
-    .sort(view.sortBy === 'size' ? bySizeThenRow : byCreative)
+    .filter((card) => !hidden.includes(card.versionId ?? ''))
+    .sort(previewOrder(sortBy))
   // One image is a single group, so its sizes sit side by side instead of one per heading.
-  const imageName = versions.find((v) => v.id === imageFilter)?.name
-  const groups = Map.groupBy(shown, (card) => imageName ?? (view.sortBy === 'size' ? card.size.label : card.title))
+  const groups = Map.groupBy(shown, (card) => only?.name ?? groupName(card, sortBy))
   const edited = picked.filter((card) => card.edited)
 
   // `as` stands the file in for an image the feed names differently. `ask` opens the size choice.
@@ -351,13 +361,13 @@ export default function App() {
     const size = `${row.width}x${row.height}`
     const ticked = view.chosenSizes.includes(size)
     const image = findImage(row.data.imgBackground, state.versions)
-    const hiddenByImage = imageFilter && image?.id !== imageFilter
+    const hiddenByImage = hidden.includes(image?.id ?? '')
     setSpot(key)
     setView({
       tab: 'previews',
       set: 'feed',
       ...(ticked ? {} : { chosenSizes: [...view.chosenSizes, size] }),
-      ...(hiddenByImage ? { image: '' } : {}),
+      ...(hiddenByImage ? { hiddenImages: hidden.filter((id) => id !== (image?.id ?? '')) } : {}),
     })
     if (!ticked) notify({ text: `Ticked ${size} under Sizes so this preview shows.`, ms: 4000 })
   }
@@ -450,6 +460,32 @@ export default function App() {
     onReset: () => reset(card),
   })
 
+  // One card per image, and one per image the feed still needs.
+  const files = (
+    <ul className="files">
+      {versions
+        .filter((version) => images[version.imageId])
+        .map((version) => (
+          <Summary key={version.id} version={version} image={images[version.imageId]}
+            cards={picked.filter((c) => c.versionId === version.id)}
+            noSizes={!pickedCount}
+            // In Sort & Filter each card is ticked on its own; above the previews it shows just that image.
+            toggle={view.filterPanel}
+            selected={view.filterPanel ? !hidden.includes(version.id) : only?.id === version.id}
+            onShowOnly={() => setView({
+              hiddenImages: view.filterPanel
+                ? hidden.includes(version.id) ? hidden.filter((id) => id !== version.id) : [...hidden, version.id]
+                : only?.id === version.id ? [] : showOnly(version.id),
+            })}
+            onMark={() => setMarking(version.id)}
+            onRemove={() => removeVersion(version)} onMessage={setMessage} onCopy={copyText} />
+        ))}
+      {missing.map((name) => (
+        <MissingFile key={name} name={name} onFile={(file) => addMissing(file, name)} />
+      ))}
+    </ul>
+  )
+
   const filters = imageFilter ? 1 : 0
   const check = (checked, onChange, text) => (
     <label key={text} className="check">
@@ -469,22 +505,26 @@ export default function App() {
         </header>
         <fieldset>
           <legend>Sort by</legend>
-          {[['size', 'Size'], ['set', 'Creative']].map(([value, label]) => (
+          {[['image', 'Image'], ['size', 'Size'], ...(set === 'feed' ? [['name', 'Version name']] : [])].map(([value, label]) => (
             <label key={value}>
-              <input type="radio" name="sort" checked={view.sortBy === value} onChange={() => setView({ sortBy: value })} />
+              <input type="radio" name="sort" checked={sortBy === value} onChange={() => setView({ sortBy: value })} />
               {label}
             </label>
           ))}
         </fieldset>
-        <label>
-          Image:
-          <select value={imageFilter} onChange={(e) => setView({ image: e.target.value })}>
-            <option value="">All images</option>
-            {versions.map((version) => (
-              <option key={version.id} value={version.id}>{version.name}</option>
-            ))}
-          </select>
-        </label>
+        <section aria-label="Files">
+          <h3>Files</h3>
+          {imageChoices.length > 0 && (
+            <label className="all-images">
+              <input type="checkbox" checked={!imageFilter}
+                ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
+                onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
+              Select all
+            </label>
+          )}
+          {!listed.length && !missing.length && <p>No images yet.</p>}
+          {files}
+        </section>
       </aside>
     )}
     <div className={['panel', view.afterOnly && 'afteronly', view.focus && 'focus', view.zoom && 'zoomed'].filter(Boolean).join(' ')}
@@ -674,29 +714,15 @@ export default function App() {
           onReset={undoEdit} />
       ) : (
         <>
-      <ul className="files">
-        {versions
-          .filter((version) => images[version.imageId])
-          .map((version) => (
-            <Summary key={version.id} version={version} image={images[version.imageId]}
-              cards={picked.filter((c) => c.versionId === version.id)}
-              noSizes={!pickedCount}
-              selected={imageFilter === version.id}
-              onShowOnly={() => setView({ image: imageFilter === version.id ? '' : version.id })}
-              onMark={() => setMarking(version.id)}
-              onRemove={() => removeVersion(version)} onMessage={setMessage} onCopy={copyText} />
-          ))}
-        {missing.map((name) => (
-          <MissingFile key={name} name={name} onFile={(file) => addMissing(file, name)} />
-        ))}
-      </ul>
+      {/* The files live in Sort & Filter while it is open. */}
+      {!view.filterPanel && files}
       {sizes.length > 0 && !pickedCount && (
         <div className="no-sizes">
           <p>No sizes selected yet.</p>
           <button type="button" className="btn btn-primary" onClick={() => setChoosing(true)}>Select sizes</button>
         </div>
       )}
-      {imageFilter && pickedCount > 0 && !shown.length && <p>No rows or sizes here use this image.</p>}
+      {imageFilter && pickedCount > 0 && !shown.length && <p>No previews use the ticked images.</p>}
       {shown.length > 0 && (
         <p className="total">
           <strong>{shown.length}</strong>
@@ -707,7 +733,7 @@ export default function App() {
       {[...groups].map(([name, list]) => (
         <section key={name}>
           <h2>{name}</h2>
-          <div className={imageFilter ? 'group wrap' : 'group'}>
+          <div className={only ? 'group wrap' : 'group'}>
             {list.map((card) => (
               <Card key={card.key} card={card} {...cardProps(card)} onMark={() => setMarking(card.versionId)}
                 onViewInFeed={card.data ? () => viewInFeed(card.key) : undefined}

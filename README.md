@@ -77,7 +77,8 @@ in IndexedDB.
 - **Top box:** Add images, Template folder, Feed. Images can also be dropped there. Beside it are the
   help (**?**, which also opens on the first visit), light / dark button and **…** (Load positions, Clear everything).
 - **Toolbar:** Previews / Feed table, **Sizes** (which set, and tick the ones you need) and
-  **Sort & Filter** on the left. **View** (guides, After
+  **Sort & Filter** on the left (sort by image, size or, with a feed, Version Name). The image cards
+  move into that panel while it is open. **View** (guides, After
   only, Show CSS, ad_platform, arrow step), **Focus**, **Copy CSS** and the download on
   the right.
 

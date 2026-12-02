@@ -528,3 +528,21 @@ tbody th .row-tools button:disabled { visibility: hidden; }
 
 .safe-name { margin-top: 2px; font-size: 10px; font-weight: 500; color: var(--text-3); }
 .safe-name span { font-weight: 700; color: var(--text-2); }
+
+
+/* The image cards inside Sort & Filter: one per line, thumbnail on the left. */
+.side-panel section { padding: 14px 20px; }
+.side-panel h3 { margin: 0; color: var(--text-3); font-size: 12px; font-weight: 600; text-transform: uppercase; }
+.side-panel .files { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 10px 0 0; }
+.side-panel .files li:not(.missing) { grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 10px; }
+.side-panel .files img { grid-row: 1 / span 3; height: 64px; }
+.side-panel .files .file-name { padding-right: 30px; }
+.side-panel .files li > .menu { top: 6px; right: 6px; }
+.side-panel .menu-panel.card { left: auto; right: 0; }
+.side-panel .missing .file { min-height: 0; padding: 10px; }
+.side-panel .files .badges { align-self: start; align-items: flex-start; }
+
+/* Select all, and ticked or unticked file cards. */
+.side-panel .all-images { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-weight: 700; }
+.file-tick { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); color: var(--brand-text); pointer-events: none; }
+.side-panel .files li.off img, .side-panel .files li.off .file-name { opacity: 0.4; }
