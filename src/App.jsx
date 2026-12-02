@@ -1,15 +1,13 @@
 import {
   ArrowDownTrayIcon,
-  ArrowUpTrayIcon,
   ClipboardDocumentIcon,
   EllipsisHorizontalIcon,
   EyeIcon,
-  FolderIcon,
   FunnelIcon,
   MapPinIcon,
   MoonIcon,
+  QuestionMarkCircleIcon,
   SunIcon,
-  TableCellsIcon,
   TrashIcon,
   ViewfinderCircleIcon,
   XMarkIcon,
@@ -18,21 +16,31 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Card from './components/Card.jsx'
 import EditDialog from './components/EditDialog.jsx'
 import FeedTable from './components/FeedTable.jsx'
-import GradientDrawer from './components/GradientDrawer.jsx'
+import SheetTable from './components/SheetTable.jsx'
+import Toast from './components/Toast.jsx'
+// GRADIENT-OFF
+// import GradientDrawer from './components/GradientDrawer.jsx'
+import HelpDialog from './components/HelpDialog.jsx'
 import MarkDialog from './components/MarkDialog.jsx'
 import Menu from './components/Menu.jsx'
 import MissingFile from './components/MissingFile.jsx'
+import Pickers from './components/Pickers.jsx'
 import ProposalDialog from './components/ProposalDialog.jsx'
+import SizeDialog from './components/SizeDialog.jsx'
 import Summary from './components/Summary.jsx'
 import { SIZES } from './data/presets.js'
 import { useImages } from './hooks/useImages.js'
 import { useSavedState } from './hooks/useSavedState.js'
 import { useTemplate } from './hooks/useTemplate.js'
 import { feedCards, sizeCards, withPosition } from './lib/cards.js'
-import { editRows, feedFields, templateFields } from './lib/content.js'
-import { applyEdits, loadFeedFile, parseFeed, updatedFeed } from './lib/feed.js'
+import { editRows, feedFields, setCell, templateFields } from './lib/content.js'
+import { applyEdits, listSheets, loadFeedFile, parseFeed, updatedFeed } from './lib/feed.js'
+import { applyView } from './lib/tableView.js'
+import { undoMessage } from './lib/undoMessage.js'
+import { arrangeRows, insertRow, originalList, removeRow, setAddedCell } from './lib/rows.js'
 import { positionFor } from './lib/focal.js'
-import { parseCss, redden } from './lib/gradient.js'
+// GRADIENT-OFF
+// import { parseCss, redden } from './lib/gradient.js'
 import { findImage } from './lib/template.js'
 import { parseReference, toCss } from './lib/position.js'
 import './App.css'
@@ -48,14 +56,24 @@ const without = (object, key) => {
 
 export default function App() {
   const [message, setMessage] = useState('')
+  const [toast, setToast] = useState(null)
+  const [jump, setJump] = useState(null) // key of the feed row to open the table at
+  const [spot, setSpot] = useState(null) // key of the preview a table row asked to see
+  useEffect(() => {
+    if (spot) document.querySelector(`[data-card="${CSS.escape(spot)}"]`)?.scrollIntoView({ block: 'center', inline: 'center' })
+  }, [spot])
+  const closeToast = useCallback(() => setToast(null), [])
   const [marking, setMarking] = useState(null) // versionId whose car is being marked
   const [editing, setEditing] = useState(null) // key of the banner whose content is open
-  const [shading, setShading] = useState(null) // key of the banner whose gradient drawer is open
-  const [red, setRed] = useState(false) // preview the open gradient in red
-  const closeShading = useCallback(() => {
-    setShading(null)
-    setRed(false)
-  }, [])
+  const [choosing, setChoosing] = useState(false) // the size pop-up
+  const [helpOpen, setHelpOpen] = useState(false)
+  // GRADIENT-OFF
+  // const [shading, setShading] = useState(null) // key of the banner whose gradient drawer is open
+  // const [red, setRed] = useState(false) // preview the open gradient in red
+  // const closeShading = useCallback(() => {
+  //   setShading(null)
+  //   setRed(false)
+  // }, [])
   const [proposal, setProposal] = useState({}) // card key -> position awaiting approval
   const [state, setState, initial] = useSavedState(setMessage)
   const { images, add, remove, clear } = useImages(setMessage)
@@ -70,13 +88,18 @@ export default function App() {
     document.documentElement.dataset.theme = theme
   }, [theme])
 
-  const feed = useMemo(() => {
+  // The file as uploaded, and then with its rows added or removed.
+  const base = useMemo(() => {
     try {
       return state.feed ? parseFeed(state.feed) : null
     } catch {
       return null
     }
   }, [state.feed])
+  const feed = useMemo(() => base && arrangeRows(base, state.rowList), [base, state.rowList])
+  // The workbook's tabs, for the Feed table. Only the one parsed above can be edited.
+  const sheets = useMemo(() => (feed ? listSheets(state.feed) : []), [feed, state.feed])
+  const otherSheet = sheets.find((sheet) => sheet.name === view.tableSheet && sheet.name !== feed.sheet.name)
 
   // "feed" shows the CSV rows; the other sets show every image on preset sizes.
   const set = view.set === 'feed' && !feed ? 'template' : view.set
@@ -89,36 +112,43 @@ export default function App() {
   const sizes = [...new Map(cards.map((card) => [card.size.id, card.size])).values()].sort(
     (a, b) => a.width - b.width || a.height - b.height,
   )
-  const sizeFilter = sizes.some((size) => size.id === view.size) ? view.size : ''
+  // Nothing is shown until the user ticks it.
+  const chosen = new Set(view.chosenSizes)
+  const picked = cards.filter((card) => chosen.has(card.size.id))
+  const pickedCount = sizes.filter((size) => chosen.has(size.id)).length
+  const tickSizes = (ids, on) =>
+    setView({ chosenSizes: on ? [...new Set([...view.chosenSizes, ...ids])] : view.chosenSizes.filter((id) => !ids.includes(id)) })
   const showTable = Boolean(feed) && view.tab === 'table'
 
-  // Gradients are per banner, keyed like positions: by row key or image:size.
-  const rowShades = Object.fromEntries(
-    (feed?.rows ?? []).filter((row) => state.gradients[row.key]).map((row) => [row.key, state.gradients[row.key]]),
-  )
+  // GRADIENT-OFF
+  // // Gradients are per banner, keyed like positions: by row key or image:size.
+  // const rowShades = Object.fromEntries(
+  //   (feed?.rows ?? []).filter((row) => state.gradients[row.key]).map((row) => [row.key, state.gradients[row.key]]),
+  // )
+  const rowShades = {} // nothing is drawn or written while gradients are off
   const feedEdits = feed ? applyEdits(feed, state.feedMoved, rowShades, state.content).edits.length : 0
   const missing = [...new Set(cards.filter((c) => c.data && !c.image && c.name).map((c) => c.name))]
   const unnamed = cards.filter((c) => c.data && !c.name).map((c) => c.row)
 
   // Ignore a saved choice once that image is gone.
   const imageFilter = versions.some((v) => v.id === view.image && images[v.imageId]) ? view.image : ''
-  const shown = cards
+  const shown = picked
     .filter((card) => !imageFilter || card.versionId === imageFilter)
-    .filter((card) => !sizeFilter || card.size.id === sizeFilter)
     .sort(view.sortBy === 'size' ? bySizeThenRow : byCreative)
   // One image is a single group, so its sizes sit side by side instead of one per heading.
   const imageName = versions.find((v) => v.id === imageFilter)?.name
   const groups = Map.groupBy(shown, (card) => imageName ?? (view.sortBy === 'size' ? card.size.label : card.title))
-  const edited = cards.filter((card) => card.edited)
+  const edited = picked.filter((card) => card.edited)
 
-  // `as` stands the file in for an image the feed names differently.
-  const addImages = async (files, as) => {
+  // `as` stands the file in for an image the feed names differently. `ask` opens the size choice.
+  const addImages = async (files, as, ask = true) => {
     setMessage('')
     for (const file of files) {
       try {
         const record = await add(file)
         const version = { id: crypto.randomUUID(), imageId: record.id, name: as ?? record.name }
         setState((s) => ({ ...s, versions: [...s.versions, version] }))
+        if (ask) setChoosing(true)
       } catch {
         setMessage(`Could not open ${file.name}. Use a JPG, PNG, WebP or AVIF image.`)
       }
@@ -149,7 +179,7 @@ export default function App() {
     })
 
   const propose = (versionId, mark) => {
-    const targets = cards.filter((card) => card.versionId === versionId)
+    const targets = picked.filter((card) => card.versionId === versionId)
     setProposal(
       Object.fromEntries(
         targets.map((card) => [card.key, positionFor(card.image, card.box, card.size, mark, card.after)]),
@@ -209,9 +239,9 @@ export default function App() {
       const { rows, sheet } = parseFeed(next)
       const rowKeys = new Set(feed?.rows.map((row) => row.key))
       const count = new Set([...Object.keys(state.feedMoved), ...Object.keys(state.content).filter((k) => rowKeys.has(k))]).size
-      if (count && !window.confirm(`Replace the feed and discard ${count} edited rows?`)) return
+      if ((count || state.rowList) && !window.confirm(`Replace the feed and discard your ${[count && `${count} edited rows`, state.rowList && 'added or deleted rows'].filter(Boolean).join(' and ')}?`)) return
       setProposal({})
-      setState((s) => ({ ...s, feed: next, feedMoved: {}, content: {}, view: { ...s.view, set: 'feed', size: '', tab: 'previews' } }))
+      setState((s) => ({ ...s, feed: next, rowList: null, rowHistory: [], feedMoved: {}, content: {}, view: { ...s.view, set: 'feed', tab: 'previews', tableSort: null, tableFilters: {}, tableSheet: '', sheetViews: {} } }))
       setMessage(`Loaded ${rows.length} rows from ${file.name}${sheet ? ` (sheet "${sheet.name}")` : ''}.`)
     } catch (error) {
       setMessage(`${file.name}: ${error.message}`)
@@ -252,24 +282,32 @@ export default function App() {
     setMessage('')
   }
 
+  // A new id each time, so the same message shows again.
+  const notify = (next) => setToast((last) => ({ ...next, id: (last?.id ?? 0) + 1 }))
+
+  // Copies `text` and says so in a toast.
+  const copyText = async (text, done = 'Copied to clipboard.') => {
+    try {
+      await navigator.clipboard.writeText(text)
+      notify({ text: done })
+    } catch {
+      notify({ text: 'Could not copy: the browser blocked clipboard access.', failed: true })
+    }
+  }
+
   const copy = async (list) => {
     const text = [...list]
       .filter((c) => c.image)
       .sort(byCreative)
       .map((c) => `/* ${c.row ? `row ${c.row} - ` : ''}${c.size.label} - ${c.name} */\n${toCss(c.after)}`)
       .join('\n\n')
-    try {
-      await navigator.clipboard.writeText(text)
-      setMessage('Copied the CSS.')
-    } catch {
-      setMessage('The browser blocked clipboard access.')
-    }
+    await copyText(text, 'CSS copied to clipboard.')
   }
 
   const addMissing = (file, name) => {
     const matches = findImage(name, [{ name: file.name }])
     const standIn = !matches && window.confirm(`The feed asks for ${name}.\n\nUse ${file.name} for it?`)
-    addImages([file], standIn ? name : undefined)
+    addImages([file], standIn ? name : undefined, false)
   }
 
   const dropImages = (event) => {
@@ -283,26 +321,126 @@ export default function App() {
     handler(files)
   }
 
+  // The Feed table's undo arrow: drops one row's edits and says what went back.
+  const undoEdit = (key) => {
+    const moved = without(state.feedMoved, key)
+    const content = without(state.content, key)
+    const { index, n } = feed.rows.find((row) => row.key === key)
+    const edited = applyEdits(feed, state.feedMoved, rowShades, state.content).table
+    const restored = applyEdits(feed, moved, rowShades, content).table
+    setState((s) => ({ ...s, feedMoved: without(s.feedMoved, key), content: without(s.content, key) }))
+    notify({ text: undoMessage(n, edited[feed.header], edited[index], restored[index]), ms: 6000 })
+  }
+
+  // Opens the Feed table at a preview's row. Filters are kept unless they would hide it.
+  const viewInFeed = (key) => {
+    const { index } = feed.rows.find((row) => row.key === key)
+    const { table } = applyEdits(feed, state.feedMoved, rowShades, state.content)
+    const columns = table[feed.header].map((_, i) => i)
+    const title = (i) => table[feed.header][i].trim()
+    const shownColumns = columns.filter((i) => !view.hiddenColumns.includes(title(i)))
+    const { body } = applyView([{ cells: table[index], index }], shownColumns, title, null, view.tableFilters)
+    setSpot(null)
+    setJump(key)
+    setView({ tab: 'table', tableSheet: '', ...(body.length ? {} : { tableFilters: {} }) })
+  }
+
+  // The other way round: opens Previews at a table row's banner, showing it if it was filtered out.
+  const viewInPreviews = (key) => {
+    const row = feed.rows.find((r) => r.key === key)
+    const size = `${row.width}x${row.height}`
+    const ticked = view.chosenSizes.includes(size)
+    const image = findImage(row.data.imgBackground, state.versions)
+    const hiddenByImage = imageFilter && image?.id !== imageFilter
+    setSpot(key)
+    setView({
+      tab: 'previews',
+      set: 'feed',
+      ...(ticked ? {} : { chosenSizes: [...view.chosenSizes, size] }),
+      ...(hiddenByImage ? { image: '' } : {}),
+    })
+    if (!ticked) notify({ text: `Ticked ${size} under Sizes so this preview shows.`, ms: 4000 })
+  }
+
   const editCard = cards.find((card) => card.key === editing)
   const editRow = editCard?.data && feed.rows.find((row) => row.key === editing)
   const config = template?.config ?? {}
-  const saveContent = (values) => {
-    setState((s) => ({
-      ...s,
-      content: Object.keys(values).length ? { ...s.content, [editing]: values } : without(s.content, editing),
-    }))
+  // `fields` are the ids the pop-up showed; cells typed into the table elsewhere are kept.
+  const saveContent = (values, fields) => {
+    setState((s) => {
+      const kept = fields ? Object.entries(s.content[editing] ?? {}).filter(([id]) => !fields.includes(id)) : []
+      const next = { ...Object.fromEntries(kept), ...values }
+      return { ...s, content: Object.keys(next).length ? { ...s.content, [editing]: next } : without(s.content, editing) }
+    })
     setEditing(null)
   }
+  // A typed position or css_version replaces what dragging or the gradient drawer would write there.
+  // Adds, duplicates or deletes: `change` gets the current list and returns the new one.
+  const changeRows = (change, more = {}) => {
+    const next = change(state.rowList ?? originalList(base))
+    try {
+      arrangeRows(base, next)
+    } catch {
+      setMessage('A feed needs at least one row with a size.')
+      return
+    }
+    setState((s) => ({ ...s, ...more, rowList: next, rowHistory: [...s.rowHistory, s.rowList].slice(-20) }))
+  }
+  // `index` is a table line; the new row goes under it. A copy takes what that line says now.
+  const addRow = (index, copy) => {
+    const at = index - base.header - 1
+    const list = state.rowList ?? originalList(base)
+    const item = list[at]
+    const from = typeof item === 'number' ? item : item.from
+    const id = crypto.randomUUID()
+    const { table } = applyEdits(feed, state.feedMoved, rowShades, state.content)
+    const width = Math.max(table[feed.header].length, table[index].length)
+    const cells = Array.from({ length: width }, (_, i) => (copy ? (table[index][i] ?? '') : ''))
+    // A column the sheet doesn't have can't carry the position or gradient, so copy those too.
+    const source = feed.rows.find((row) => row.index === index)?.key
+    const key = `added:${id}`
+    const more = {}
+    if (copy && feed.focalColumn < 0 && state.feedMoved[source]) more.feedMoved = { ...state.feedMoved, [key]: state.feedMoved[source] }
+    // GRADIENT-OFF
+    // if (copy && feed.cssColumn < 0 && state.gradients[source]) more.gradients = { ...state.gradients, [key]: state.gradients[source] }
+    changeRows((current) => insertRow(current, at + 1, { id, from, cells }), more)
+    return key
+  }
+  const deleteRow = (index) => changeRows((list) => removeRow(list, index - base.header - 1))
+  const undoRows = () =>
+    setState((s) => ({ ...s, rowList: s.rowHistory.at(-1) ?? null, rowHistory: s.rowHistory.slice(0, -1) }))
 
-  const shadeCard = !showTable && cards.find((card) => card.key === shading && card.image)
-  const siblings = shadeCard ? cards.filter((c) => c.versionId === shadeCard.versionId && c.key !== shadeCard.key) : []
+  // A new row holds its own cells; an original row keeps its edits apart from the file.
+  const editCell = (key, column, value) =>
+    setState((s) => ({
+      ...s,
+      ...(key.startsWith('added:')
+        ? { rowList: setAddedCell(s.rowList, key, column, value), content: { ...s.content, [key]: without(s.content[key] ?? {}, column) } }
+        : { content: setCell(s.content, feed, key, column, value) }),
+      feedMoved: column === feed.focalColumn ? without(s.feedMoved, key) : s.feedMoved,
+      // GRADIENT-OFF
+      // gradients: column === feed.cssColumn ? without(s.gradients, key) : s.gradients,
+    }))
+
+  // GRADIENT-OFF
+  // const shadeCard = !showTable && cards.find((card) => card.key === shading && card.image)
+  // const siblings = shadeCard ? picked.filter((c) => c.versionId === shadeCard.versionId && c.key !== shadeCard.key) : []
+
+  const empty = !versions.length && !feed && !template
+  const pickers = {
+    loaded: { images: versions.length > 0, template: Boolean(template), feed: Boolean(feed) },
+    onImages: addImages, onTemplate: addTemplate,
+    onFeed: addFeed,
+  }
 
   const cardProps = (card) => ({
-    shade: red && card.key === shading && state.gradients[card.key]
-      ? redden(state.gradients[card.key])
-      : state.gradients[card.key],
+    // GRADIENT-OFF
+    // shade: red && card.key === shading && state.gradients[card.key]
+    //   ? redden(state.gradients[card.key])
+    //   : state.gradients[card.key],
     step: view.step,
     showCss: view.showCss,
+    onCopyCss: (css) => copyText(css, 'CSS copied to clipboard.'),
     template,
     platform: view.adPlatform,
     guides: view.guides,
@@ -312,7 +450,7 @@ export default function App() {
     onReset: () => reset(card),
   })
 
-  const filters = [sizeFilter, imageFilter].filter(Boolean).length
+  const filters = imageFilter ? 1 : 0
   const check = (checked, onChange, text) => (
     <label key={text} className="check">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -321,7 +459,7 @@ export default function App() {
   )
 
   return (
-    <div className={['page', !view.carArea && 'no-car-area', shadeCard && 'with-drawer'].filter(Boolean).join(' ')}>
+    <div className={['page', !view.carArea && 'no-car-area' /* GRADIENT-OFF: , shadeCard && 'with-drawer' */].filter(Boolean).join(' ')}>
     {view.filterPanel && !showTable && (
       <aside className="side-panel" aria-label="Sort and filter">
         <header>
@@ -339,15 +477,6 @@ export default function App() {
           ))}
         </fieldset>
         <label>
-          Size:
-          <select value={sizeFilter} onChange={(e) => setView({ size: e.target.value })}>
-            <option value="">All sizes</option>
-            {sizes.map((size) => (
-              <option key={size.id} value={size.id}>{size.label}</option>
-            ))}
-          </select>
-        </label>
-        <label>
           Image:
           <select value={imageFilter} onChange={(e) => setView({ image: e.target.value })}>
             <option value="">All images</option>
@@ -361,22 +490,13 @@ export default function App() {
     <div className={['panel', view.afterOnly && 'afteronly', view.focus && 'focus', view.zoom && 'zoomed'].filter(Boolean).join(' ')}
       style={{ '--zoom': view.zoom / 100 }}>
       <div className="panel-header">
-        <div className="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={dropImages}>
-          <label className="btn btn-primary file">
-            <ArrowUpTrayIcon className="icon" />Add images
-            <input type="file" accept="image/*" multiple onChange={pickFiles(addImages)} />
-          </label>
-          <label className="btn file">
-            <FolderIcon className="icon" />Template folder
-            {/* webkitdirectory lets the picker choose the whole template folder. */}
-            <input type="file" webkitdirectory="" onChange={pickFiles(addTemplate)} />
-          </label>
-          <label className="btn file">
-            <TableCellsIcon className="icon" />Feed (CSV / XLSX)
-            <input type="file" accept=".csv,.xlsx,text/csv" onChange={pickFiles(([file]) => addFeed(file))} />
-          </label>
-          <span className="hint">or drag &amp; drop images here</span>
+        <div className={empty ? 'spacer' : 'dropzone'} onDragOver={(e) => e.preventDefault()} onDrop={dropImages}>
+          {!empty && <Pickers {...pickers} />}
+          {!empty && <span className="hint">or drag &amp; drop images here</span>}
         </div>
+        <button type="button" className="icon-button" aria-label="Help" title="How to use" onClick={() => setHelpOpen(true)}>
+          <QuestionMarkCircleIcon className="icon" />
+        </button>
         <button type="button" className="icon-button" aria-label={`Use ${theme === 'dark' ? 'light' : 'dark'} theme`}
           onClick={() => setView({ theme: theme === 'dark' ? 'light' : 'dark' })}>
           {theme === 'dark' ? <SunIcon className="icon" /> : <MoonIcon className="icon" />}
@@ -392,23 +512,44 @@ export default function App() {
         </Menu>
       </div>
 
+      {empty && (
+        <div className="start" onDragOver={(e) => e.preventDefault()} onDrop={dropImages}>
+          <h1>Start with your images</h1>
+          <div className="start-cards">
+            <Pickers large {...pickers} />
+          </div>
+        </div>
+      )}
+
+      {!empty && (
       <div className="bar">
         {feed && (
           <nav className="tabs">
             <button type="button" aria-pressed={!showTable} onClick={() => setView({ tab: 'previews' })}>Previews</button>
-            <button type="button" aria-pressed={showTable} onClick={() => setView({ tab: 'table' })}>Feed table</button>
+            <button type="button" aria-pressed={showTable} onClick={() => { setSpot(null); setView({ tab: 'table' }) }}>Feed table</button>
           </nav>
         )}
         {!showTable && (
           <>
-            <label className="pill">
-              Sizes:
-              <select value={set} onChange={(e) => { setProposal({}); setView({ set: e.target.value, size: '' }) }}>
-                {feed && <option value="feed">Feed rows</option>}
-                <option value="template">Template sizes</option>
-                <option value="social">Social safe zones</option>
-              </select>
-            </label>
+            <Menu align="left" label={<>Sizes: {!pickedCount ? 'none' : pickedCount === sizes.length ? 'All' : `${pickedCount} of ${sizes.length}`}</>}>
+              <label className="field">
+                From:
+                <select value={set} onChange={(e) => { setProposal({}); setView({ set: e.target.value }) }}>
+                  {feed && <option value="feed">Feed rows</option>}
+                  <option value="template">Template sizes</option>
+                  <option value="social">Social sizes</option>
+                </select>
+              </label>
+              <fieldset>
+                <legend>Show these sizes</legend>
+                <div className="select-all">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); tickSizes(sizes.map((size) => size.id), true) }}>All</button>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); tickSizes(sizes.map((size) => size.id), false) }}>None</button>
+                </div>
+                {sizes.map((size) => check(chosen.has(size.id), (on) => tickSizes([size.id], on), size.label))}
+                {!sizes.length && <p className="menu-note">Add images first.</p>}
+              </fieldset>
+            </Menu>
             <button type="button" className="pill" aria-pressed={view.filterPanel}
               onClick={() => setView({ filterPanel: !view.filterPanel })}>
               <FunnelIcon className="icon" />Sort &amp; Filter{filters > 0 && <span className="badge">{filters}</span>}
@@ -473,12 +614,13 @@ export default function App() {
             </>
           )}
           {(set === 'feed' || showTable) && feed && (
-            <button type="button" className="pill primary" disabled={!feedEdits} onClick={downloadFeed}>
+            <button type="button" className="pill primary" disabled={!feedEdits && !state.rowList} onClick={downloadFeed}>
               <ArrowDownTrayIcon className="icon" />Download updated {state.feed.xlsx ? 'XLSX' : 'CSV'}
             </button>
           )}
         </div>
       </div>
+      )}
 
       {marking && images[versions.find((v) => v.id === marking)?.imageId] && (
         <MarkDialog
@@ -492,19 +634,44 @@ export default function App() {
 
       {message && <p className="status" role="status">{message}</p>}
 
+      {!empty && (
       <p className="status">
-        Template: {template ? template.name : 'none'} · Feed:{' '}
+        <strong>Template:</strong> {template ? template.name : 'none'} · <strong>Feed:</strong>{' '}
         {feed ? `${state.feed.name} (${feed.rows.length} rows)` : 'none'}
       </p>
-      {set === 'feed' && !template && <p className="edited">Add the template folder to see rows with copy, logo and safe-zone guide.</p>}
-      {set !== 'feed' && !template && versions.length > 0 && (
-        <p className="edited">Red shading is built in. Add the template folder to use its safe-zone guides.</p>
       )}
+      {set === 'feed' && !template && <p className="edited">Add the template folder to see rows with copy, logo and safe-zone guide.</p>}
       {unnamed.length > 0 && <p className="bad">No image named in row {unnamed.join(', ')}.</p>}
 
-      {showTable ? (
-        <FeedTable feed={feed} moved={state.feedMoved} gradients={rowShades} content={state.content}
-          onReset={(key) => setState((s) => ({ ...s, feedMoved: without(s.feedMoved, key), content: without(s.content, key) }))} />
+      {showTable && sheets.length > 1 && (
+        <div className="sheet-tabs" role="group" aria-label="Workbook tabs">
+          {sheets.map((sheet) => (
+            <button key={sheet.name} type="button" aria-pressed={sheet.name === (otherSheet ?? feed.sheet).name}
+              onClick={() => setView({ tableSheet: sheet.name })}>
+              {sheet.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {showTable && otherSheet ? (
+        <SheetTable key={otherSheet.name} sheet={otherSheet}
+          rowHeight={view.rowHeight} onRowHeight={(rowHeight) => setView({ rowHeight })}
+          widths={view.columnWidths} onWidths={(columnWidths) => setView({ columnWidths })}
+          frozen={view.frozenColumns} onFrozen={(frozenColumns) => setView({ frozenColumns })}
+          sort={view.sheetViews[otherSheet.name]?.sort ?? null} filters={view.sheetViews[otherSheet.name]?.filters ?? {}}
+          onView={(next) => setView({ sheetViews: { ...view.sheetViews, [otherSheet.name]: { ...view.sheetViews[otherSheet.name], ...next } } })} />
+      ) : showTable ? (
+        <FeedTable feed={feed} moved={state.feedMoved} gradients={rowShades} content={state.content} onEdit={editCell}
+          config={template?.config ?? {}}
+          onAdd={addRow} onDelete={deleteRow} onUndoRows={undoRows} undoCount={state.rowHistory.length}
+          jump={jump} onJumped={() => setJump(null)} onPreview={viewInPreviews}
+          rowHeight={view.rowHeight}
+          widths={view.columnWidths} onWidths={(columnWidths) => setView({ columnWidths })}
+          frozen={view.frozenColumns} onFrozen={(frozenColumns) => setView({ frozenColumns })}
+          hidden={view.hiddenColumns} onHidden={(hiddenColumns) => setView({ hiddenColumns })}
+          sort={view.tableSort} filters={view.tableFilters} onView={setView}
+          onReset={undoEdit} />
       ) : (
         <>
       <ul className="files">
@@ -512,19 +679,30 @@ export default function App() {
           .filter((version) => images[version.imageId])
           .map((version) => (
             <Summary key={version.id} version={version} image={images[version.imageId]}
-              cards={cards.filter((c) => c.versionId === version.id)}
+              cards={picked.filter((c) => c.versionId === version.id)}
+              noSizes={!pickedCount}
               selected={imageFilter === version.id}
-              onShowOnly={() => setView({ image: imageFilter === version.id ? '' : version.id, size: '' })}
+              onShowOnly={() => setView({ image: imageFilter === version.id ? '' : version.id })}
               onMark={() => setMarking(version.id)}
-              onRemove={() => removeVersion(version)} onMessage={setMessage} />
+              onRemove={() => removeVersion(version)} onMessage={setMessage} onCopy={copyText} />
           ))}
         {missing.map((name) => (
           <MissingFile key={name} name={name} onFile={(file) => addMissing(file, name)} />
         ))}
       </ul>
-      {!versions.length && !feed && <p>Add your images, then a template folder and a CSV or XLSX feed.</p>}
-
-      {imageFilter && !shown.length && <p>No rows or sizes here use this image.</p>}
+      {sizes.length > 0 && !pickedCount && (
+        <div className="no-sizes">
+          <p>No sizes selected yet.</p>
+          <button type="button" className="btn btn-primary" onClick={() => setChoosing(true)}>Select sizes</button>
+        </div>
+      )}
+      {imageFilter && pickedCount > 0 && !shown.length && <p>No rows or sizes here use this image.</p>}
+      {shown.length > 0 && (
+        <p className="total">
+          <strong>{shown.length}</strong>
+          {shown.length < cards.length ? ` of ${cards.length} creatives shown` : cards.length === 1 ? ' creative' : ' creatives'}
+        </p>
+      )}
 
       {[...groups].map(([name, list]) => (
         <section key={name}>
@@ -532,8 +710,10 @@ export default function App() {
           <div className={imageFilter ? 'group wrap' : 'group'}>
             {list.map((card) => (
               <Card key={card.key} card={card} {...cardProps(card)} onMark={() => setMarking(card.versionId)}
+                onViewInFeed={card.data ? () => viewInFeed(card.key) : undefined}
+                found={card.key === spot}
                 onEdit={card.data || template ? () => setEditing(card.key) : undefined}
-                shading={card.key === shading} onGradient={() => { setRed(false); setShading(card.key) }} />
+                /* GRADIENT-OFF: shading={card.key === shading} onGradient={() => { setRed(false); setShading(card.key) }} */ />
             ))}
           </div>
         </section>
@@ -541,6 +721,7 @@ export default function App() {
         </>
       )}
     </div>
+    {/* GRADIENT-OFF
     {shadeCard && (
       <GradientDrawer
         title={`${shadeCard.row ? `Row ${shadeCard.row} · ` : ''}${shadeCard.size.label} · ${shadeCard.title}`}
@@ -567,6 +748,23 @@ export default function App() {
         onRemove={() => setState((s) => ({ ...s, gradients: without(s.gradients, shading) }))}
         onClose={closeShading}
         onMessage={setMessage}
+      />
+    )}
+    */}
+    <Toast toast={toast} onDone={closeToast} />
+    {/* Opens by itself on the first visit. */}
+    {(helpOpen || !view.helpSeen) && (
+      <HelpDialog onClose={() => { setHelpOpen(false); setView({ helpSeen: true }) }} />
+    )}
+    {choosing && sizes.length > 0 && (
+      <SizeDialog
+        sizes={sizes}
+        chosen={view.chosenSizes}
+        set={set}
+        hasFeed={Boolean(feed)}
+        onSet={(next) => { setProposal({}); setView({ set: next }) }}
+        onDone={(ids) => { setView({ chosenSizes: ids }); setChoosing(false) }}
+        onClose={() => setChoosing(false)}
       />
     )}
     {editCard && (

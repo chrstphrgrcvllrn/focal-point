@@ -9,8 +9,24 @@ export function editRows(parsed, content) {
     for (const [column, value] of Object.entries(edits)) {
       for (const key of parsed.keys[column] ?? []) data[key] = value
     }
-    return { ...row, data }
+    const size = /(\d{2,5})\s*[x×]\s*(\d{2,5})/i.exec(data.size ?? '')
+    return {
+      ...row,
+      data,
+      ...(size && { width: Number(size[1]), height: Number(size[2]) }),
+      set: data.set && data.set !== row.data.set ? data.set : row.set,
+    }
   })
+}
+
+// Content after typing into one cell. A value put back to the sheet's own is dropped.
+export function setCell(content, parsed, key, column, value) {
+  const row = parsed.rows.find((r) => r.key === key)
+  const cells = { ...content[key], [column]: value }
+  if (value === (parsed.table[row.index][column] ?? '')) delete cells[column]
+  const next = { ...content, [key]: cells }
+  if (!Object.keys(cells).length) delete next[key]
+  return next
 }
 
 const FIRST = ['copyHeading', 'copyLegal', 'imgBackground', 'ad_platform']

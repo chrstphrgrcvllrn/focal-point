@@ -4,37 +4,42 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  ExclamationTriangleIcon,
   MinusIcon,
   PencilSquareIcon,
   PlusIcon,
-  SwatchIcon,
+  // SwatchIcon, // GRADIENT-OFF
+  TableCellsIcon,
   ViewfinderCircleIcon,
 } from '@heroicons/react/24/outline'
 import AdFrame from './AdFrame.jsx'
+import CssCode from './CssCode.jsx'
 import Picture from './Picture.jsx'
 import Stage from './Stage.jsx'
 import { describe, needsExtension } from '../lib/extension.js'
 import { markStyle } from '../lib/focal.js'
-import { hasGradient, previewCss } from '../lib/gradient.js'
+// GRADIENT-OFF
+// import { hasGradient, previewCss } from '../lib/gradient.js'
 import { clampScale, toCss } from '../lib/position.js'
 
-export default function Card({ card, shade, step, showCss, template, platform, guides, mark, showMark, onMark, onEdit, onGradient, shading, onChange, onReset }) {
+export default function Card({ card, shade, step, showCss, template, platform, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found }) {
   const { image, box, size, title, row, before, after, edited, extension, data, content: fields, proposed } = card
   const label = `${title} ${size.label}`
+  // The ad_platform that picks this banner's safe zone: chosen under View, else the row's, else the size's.
+  const adPlatform = platform || data?.ad_platform || size.platform || 'Default'
+  const from = platform ? 'chosen under View' : data?.ad_platform ? 'from this row’s ad_platform' : 'this size’s default'
 
-  // With a template, its own safe-zone guide replaces the app's red shading.
-  const stageSize = template ? { ...size, zone: undefined } : size
   const preview = (position) =>
     template ? (
       <AdFrame
         template={template}
         data={data ?? fields}
-        platform={platform || data?.ad_platform || size.platform || 'Default'}
+        platform={adPlatform}
         imageUrl={image?.url}
         guides={guides}
         size={size}
         position={position}
-        css={shade ? previewCss(shade) : ''}
+        // GRADIENT-OFF: css={shade ? previewCss(shade) : ''}
       />
     ) : (
       image && <Picture image={image} box={box} size={size} position={position} />
@@ -47,7 +52,17 @@ export default function Card({ card, shade, step, showCss, template, platform, g
         {row ? `Row ${row} · ` : ''}
         {size.label}
       </b>
+      <div className="safe-name" title={`ad_platform ${from}`}>
+        Safe zone: <span>{adPlatform}</span>
+        {platform && ' (from View)'}
+      </div>
     </>
+  )
+
+  const feedButton = () => (
+    <button type="button" onClick={onViewInFeed} aria-label={`View ${label} in feed`}>
+      <TableCellsIcon className="icon small" />View in feed
+    </button>
   )
 
   const editButton = () => (
@@ -58,10 +73,15 @@ export default function Card({ card, shade, step, showCss, template, platform, g
 
   if (!image) {
     return (
-      <div className="row">
+      <div className={found ? 'row found' : 'row'} data-card={card.key}>
         <figure>
-          <Stage size={stageSize} shade={template ? undefined : shade}>{preview()}</Stage>
-          {onEdit && <div className="actions">{editButton()}</div>}
+          <Stage size={size} shade={template ? undefined : shade}>{preview()}</Stage>
+          {(onEdit || onViewInFeed) && (
+            <div className="actions">
+              {onEdit && editButton()}
+              {onViewInFeed && feedButton()}
+            </div>
+          )}
         </figure>
         <div className="info">
           {heading}
@@ -75,14 +95,15 @@ export default function Card({ card, shade, step, showCss, template, platform, g
   const zoom = (factor) => onChange({ ...after, scale: clampScale(after.scale * factor) })
 
   return (
-    <div className={['row', proposed && 'proposed', shading && 'shading', needsExtension(extension) && 'short'].filter(Boolean).join(' ')}>
+    <div data-card={card.key}
+      className={['row', found && 'found', proposed && 'proposed', shading && 'shading', needsExtension(extension) && 'short'].filter(Boolean).join(' ')}>
       <figure className="before">
         <figcaption>{proposed ? 'Current' : 'Before'}</figcaption>
-        <Stage size={stageSize} position={before} shade={template ? undefined : shade}>{preview(before)}</Stage>
+        <Stage size={size} position={before} shade={template ? undefined : shade}>{preview(before)}</Stage>
       </figure>
       <figure>
         <figcaption>{proposed ? 'Proposed' : 'After'}</figcaption>
-        <Stage size={stageSize} position={after} step={step} onChange={onChange} shade={template ? undefined : shade}>
+        <Stage size={size} position={after} step={step} onChange={onChange} shade={template ? undefined : shade}>
           {preview(after)}
           {mark && showMark && (
             <div
@@ -91,19 +112,22 @@ export default function Card({ card, shade, step, showCss, template, platform, g
             />
           )}
         </Stage>
-        {(onMark || onEdit || onGradient) && (
+        {(onMark || onEdit || onViewInFeed /* GRADIENT-OFF: || onGradient */) && (
           <div className="actions">
             {onEdit && editButton()}
+            {onViewInFeed && feedButton()}
+            {/* GRADIENT-OFF
             {onGradient && (
               <button type="button" onClick={onGradient} aria-label={`Gradient for ${label}`}
                 className={hasGradient(shade) ? 'on' : undefined}>
                 <SwatchIcon className="icon small" />Gradient
               </button>
             )}
+            */}
             {onMark && (
-              <button type="button" onClick={onMark}>
+              <button type="button" onClick={onMark} aria-label={`${mark ? 'Change' : 'Mark'} car box or point for ${label}`}
+                title={mark ? 'Change car box / point' : 'Mark car box / point'}>
                 <ViewfinderCircleIcon className="icon small" />
-                {mark ? 'Change car box / point' : 'Mark car box / point'}
               </button>
             )}
           </div>
@@ -131,14 +155,16 @@ export default function Card({ card, shade, step, showCss, template, platform, g
       </figure>
       <div className="info">
         {heading}
-        {proposed ? <span className="edited"> proposed, not applied</span> : (edited || fields) && <span className="edited"> edited</span>}
-        {needsExtension(extension) ? (
-          <div className="bad">Needs extension (image px): {describe(extension)}</div>
-        ) : (
-          <div className="good">Image is enough</div>
+        {proposed ? <span className="edited"> proposed, not applied</span> : (edited || fields) && <span className="edited-pill">edited</span>}
+        {/* Nothing is said when the image is enough; the red wash marks the ones that aren't. */}
+        {needsExtension(extension) && (
+          <div className="extend-note">
+            <ExclamationTriangleIcon className="icon" />
+            <span>Needs extension (image px): {describe(extension)}</span>
+          </div>
         )}
         {card.stretch > 1.02 && <div className="edited">Stretched {card.stretch.toFixed(2)}×</div>}
-        {showCss && <pre>{toCss(after)}</pre>}
+        {showCss && <CssCode css={toCss(after)} label={label} onCopy={onCopyCss} />}
       </div>
     </div>
   )

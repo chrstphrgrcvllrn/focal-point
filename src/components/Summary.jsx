@@ -11,21 +11,12 @@ import { downloadPadded } from '../lib/images.js'
 import { shortName } from '../lib/names.js'
 
 // One image: its thumbnail and verdict across the sizes in the set. Clicking it filters to it.
-export default function Summary({ version, image, cards, selected, onShowOnly, onMark, onRemove, onMessage }) {
+export default function Summary({ version, image, cards, noSizes, selected, onShowOnly, onMark, onRemove, onMessage, onCopy }) {
   const total = combine(cards.map((c) => c.extension))
   const short = cards.filter((c) => needsExtension(c.extension))
   const stretched = Math.max(1, ...cards.map((c) => c.stretch))
   const target = extendedSize(image, total)
   const detail = short.length ? `${describe(total)}. New image size: ${target.width}x${target.height}` : ''
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(prompt(image, total))
-      onMessage('Copied the AI extend prompt.')
-    } catch {
-      onMessage('The browser blocked clipboard access.')
-    }
-  }
 
   return (
     <li className={selected ? 'selected' : undefined}>
@@ -39,7 +30,7 @@ export default function Summary({ version, image, cards, selected, onShowOnly, o
       </div>
       <div className="badges">
         {!cards.length ? (
-          <span className="status-badge">Not used</span>
+          <span className="status-badge">{noSizes ? 'Choose sizes' : 'Not used'}</span>
         ) : short.length ? (
           <span className="status-badge short" title={detail}>Extend {short.length} of {cards.length}</span>
         ) : (
@@ -59,7 +50,7 @@ export default function Summary({ version, image, cards, selected, onShowOnly, o
         </button>
         {short.length > 0 && (
           <>
-            <button type="button" className="menu-item" onClick={copy}>
+            <button type="button" className="menu-item" onClick={() => onCopy(prompt(image, total), 'AI extend prompt copied to clipboard.')}>
               <ClipboardDocumentIcon className="icon small" />Copy AI prompt
             </button>
             <button type="button" className="menu-item"

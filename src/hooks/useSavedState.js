@@ -11,7 +11,9 @@ const initial = () => ({
   moved: {}, // versionId -> sizeId -> position
   feed: null, // { name, text } of the uploaded CSV
   feedMoved: {}, // feed row key -> position
-  view: { zoom: 0, theme: '', filterPanel: false, focus: false, image: '', carArea: true, adPlatform: '', tab: 'previews', showMark: true, guides: { safe: true, car: false, grid: false }, set: 'template', afterOnly: true, sortBy: 'size', showCss: true, size: '', step: 10 },
+  rowList: null, // feed rows added or removed (see lib/rows.js)
+  rowHistory: [], // earlier rowLists, for undo
+  view: { helpSeen: false, zoom: 0, theme: '', filterPanel: false, focus: false, image: '', carArea: true, adPlatform: '', tab: 'previews', showMark: true, guides: { safe: true, car: false, grid: false }, set: 'template', afterOnly: true, sortBy: 'size', showCss: true, chosenSizes: [], hiddenColumns: [], tableSort: null, tableFilters: {}, tableSheet: '', sheetViews: {}, rowHeight: '', columnWidths: {}, frozenColumns: [], step: 10 },
 })
 
 export function useSavedState(onError) {

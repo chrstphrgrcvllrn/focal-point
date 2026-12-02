@@ -19,14 +19,18 @@ npm run build
    Without a position, an image is centred to cover.
 3. Move the After image with the arrow buttons, arrow keys or by dragging. Scale with − and +,
    or pinch / ⌘-scroll.
-4. Each size says whether the image is enough. Each image gets one combined figure, in its own
+4. A size the image can't fill gets a red background and the pixels to add; the others say nothing. Each image gets one combined figure, in its own
    pixels, with an AI prompt and a padded PNG to outpaint.
 5. Copy the edited CSS, or the CSS for everything shown.
 
 Before is the loaded position; Reset returns to it.
 
-## Gradient
+## Gradient (turned off)
 
+Hidden for now. Search the code for `GRADIENT-OFF` and uncomment those places to bring it back.
+Gradients saved earlier stay in the browser.
+
+<!--
 **Gradient** under a banner opens a drawer on the right, modelled on
 [linear-gradient-helper](https://chrstphrvllrn.github.io/linear-gradient-helper/), for that banner
 only: its four presets, `::after` and `::before` layers, a track to add and drag colour stops,
@@ -36,6 +40,7 @@ box that you can edit or paste into. The banner is the live preview.
 **Apply to other banners** copies it to the rest of that image's banners. For feed rows, downloading
 writes it into `css_version`, between `gradient:start` and `gradient:end` comments, leaving other
 CSS alone.
+-->
 
 ## Mark the car once
 
@@ -52,6 +57,8 @@ without leaving empty canvas, the size is reported as needing extension.
 
 A row's `focalPoint` is its Before. **Download updated CSV/XLSX** rewrites `focalPoint` for edited rows only. The **Feed table** tab shows that result, with changed cells highlighted.
 
+Each preview names the **safe zone** it uses (its `ad_platform`).
+
 **Safe-zone guides** come from the template: `ad_platform` (from the row or size, or chosen in the
 toolbar) with `safeZoneGuide` shown. This applies to the template and social sizes too once a template
 is loaded. The template only has guides for some ratios, so others show none.
@@ -66,9 +73,11 @@ in IndexedDB.
 
 ## Layout
 
+- **First visit:** with nothing loaded, three large cards stand in for the top box and toolbar.
 - **Top box:** Add images, Template folder, Feed. Images can also be dropped there. Beside it are the
-  light / dark button and **…** (Load positions, Clear everything).
-- **Toolbar:** Previews / Feed table, Sizes and **Sort & Filter** on the left. **View** (guides, After
+  help (**?**, which also opens on the first visit), light / dark button and **…** (Load positions, Clear everything).
+- **Toolbar:** Previews / Feed table, **Sizes** (which set, and tick the ones you need) and
+  **Sort & Filter** on the left. **View** (guides, After
   only, Show CSS, ad_platform, arrow step), **Focus**, **Copy CSS** and the download on
   the right.
 
@@ -84,6 +93,45 @@ show only that image. **…** has Mark car / focal point, Copy AI prompt, Downlo
 Remove. Images the feed names but you haven't added appear as dashed cards: pick or drop the file
 there.
 
+## Yellow line
+
+The dashed car box follows `ad_platform` (from the row, or the **View** choice). On 1440x2560 it differs
+for Default, Meta Stories - OLD, Meta Stories & Reels, TikTok and Google Ad; Google Ad also changes
+1440x1440 and 1440x1800.
+
+## Choosing sizes
+
+No size is shown until you pick it. Adding images asks **Which sizes do you need?**; change the
+choice any time under **Sizes**.
+
+## Feed table
+
+Click a cell to edit it (Enter saves, Escape cancels, Shift+Enter adds a line). The previews and the
+download follow. With the template loaded, its array fields (such as `ad_platform`) are dropdowns.
+The button in each column heading sorts and filters by that column (screen only; the download keeps
+every row in its order). **Columns** picks which columns are shown (**Hide empty** drops the blank ones); hidden columns are
+still in the download. The arrow beside the row number undoes that row's edits.
+
+Each Version Name has its own colour, shared by its rows. **Add blank row**, under the table, adds one at
+the end. Beside each row number are buttons to duplicate or delete it (deleting asks first); **Undo row change** steps back. Previews and the download follow. A new row
+needs a size in its Template column to get a preview. A duplicate has the same name and size as its
+source, so change one before uploading. Only the ad rows tab changes, and the uploaded file is never
+touched. Rows can't be written into an XLSX tab that has formulas or merged data cells.
+
+**Compact / Default / Tall** sets the row height. Compact also shrinks text and column widths so
+more of the sheet fits on screen; Tall gives each row more room.
+
+Drag the right edge of a column heading to set its width; double-click the edge, or **Reset widths**,
+to go back.
+
+**Freeze column**, in a heading’s menu, keeps that column on screen while you scroll sideways.
+
+**View in feed** under a preview opens the table at that row and outlines it. The eye beside a row
+number does the reverse.
+
+An XLSX shows its tabs above the table. Only the tab holding the ad rows can be edited; the others are
+view only, with their own sort and filter. A CSV has no tabs.
+
 ## Edit a banner
 
 **Edit** under a preview changes that one banner: its copy, colours, layout and so on. For a feed row
@@ -93,4 +141,4 @@ preview only.
 ## Sizes
 
 In `src/data/presets.js`. Template boxes were measured from template renders (accurate to a few
-pixels). Social safe zones: confirm against each platform before delivery.
+pixels). Social zones (used only to place a marked car): confirm against each platform before delivery.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editRows, feedFields } from './content.js'
+import { editRows, feedFields, setCell } from './content.js'
 import { applyEdits, parseFeed } from './feed.js'
 import { EMPTY, newLayer } from './gradient.js'
 
@@ -14,6 +14,12 @@ describe('banner content', () => {
     const [a, b] = editRows(feed, { [first.key]: { 2: 'New' } })
     expect([a.data.headline, a.data.copyHeading]).toEqual(['New', 'New'])
     expect(b.data.copyHeading).toBe(second.data.copyHeading)
+  })
+
+  it('stores a typed cell, drops it when put back, and follows a new size', () => {
+    const typed = setCell({}, feed, first.key, 1, '1080x1920')
+    expect(editRows(feed, typed)[0]).toMatchObject({ key: first.key, width: 1080, height: 1920 })
+    expect(setCell(typed, feed, first.key, 1, '1440x1440')).toEqual({})
   })
 
   it('offers content columns but not the ones that identify the row', () => {

@@ -79,7 +79,6 @@ export default function Stage({ size, position, step, onChange, shade, children 
         LAYERS.filter((name) => shade[name]).map((name) => (
           <div key={name} className="shade" style={layerStyle(shade[name], shade)} />
         ))}
-      {size.zone && <div className="zone" style={marginBox(size, size.zone)} />}
       {size.safe && <div className="safe" style={marginBox(size, size.safe)} />}
     </div>
   )

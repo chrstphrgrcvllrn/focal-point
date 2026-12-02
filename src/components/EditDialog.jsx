@@ -13,7 +13,10 @@ export default function EditDialog({ title, fields, images, hasEdits, onSave, on
   const save = (event) => {
     event.preventDefault()
     // Only what differs from the source is kept.
-    onSave(Object.fromEntries(fields.filter((f) => values[f.id] !== f.original).map((f) => [f.id, values[f.id]])))
+    onSave(
+      Object.fromEntries(fields.filter((f) => values[f.id] !== f.original).map((f) => [f.id, values[f.id]])),
+      fields.map((f) => f.id),
+    )
   }
 
   const input = (field) => {

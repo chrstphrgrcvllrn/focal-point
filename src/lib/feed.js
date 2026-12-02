@@ -3,7 +3,7 @@ import { editRows } from './content.js'
 import { parseCsv, readFeed, toCsv } from './csv.js'
 import { mergeCss } from './gradient.js'
 import { withBackground } from './position.js'
-import { readWorkbook, writeCells } from './xlsx.js'
+import { arrangeSheet, readWorkbook, writeCells } from './xlsx.js'
 
 const toBase64 = (bytes) => {
   let binary = ''
@@ -40,6 +40,9 @@ export function parseFeed(feed) {
   return { ...readFeed(sheet.table), sheet: { name: sheet.name, path: sheet.path } }
 }
 
+// Every tab of a workbook, in its own order. A CSV has none.
+export const listSheets = (feed) => (feed.xlsx ? readWorkbook(fromBase64(feed.xlsx)) : [])
+
 // The sheet with edited content, moved rows' focalPoint and gradients written in.
 // `parsed` comes from parseFeed; `moved`, `gradients` and `content` are keyed by row key.
 export function applyEdits(parsed, moved, gradients = {}, content = {}) {
@@ -71,7 +74,9 @@ export function updatedFeed(feed, parsed, moved, gradients, content) {
   const { table, edits } = applyEdits(parsed, moved, gradients, content)
   const name = feed.name.replace(/(\.[a-z]+)?$/i, `_updated.${feed.xlsx ? 'xlsx' : 'csv'}`)
   if (feed.xlsx) {
-    const bytes = writeCells(fromBase64(feed.xlsx), parsed.sheet.path, edits)
+    const source = fromBase64(feed.xlsx)
+    const arranged = parsed.lines ? arrangeSheet(source, parsed.sheet.path, parsed.header, parsed.lines) : source
+    const bytes = writeCells(arranged, parsed.sheet.path, edits)
     return { name, blob: new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) }
   }
   return { name, blob: new Blob([`﻿${toCsv(table)}`], { type: 'text/csv' }) }

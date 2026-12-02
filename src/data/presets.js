@@ -1,6 +1,6 @@
 // Margins are in px of each size.
-// `platform` is the template's ad_platform. With a template loaded, its own safe-zone guide
-// is shown. `zone` is the fallback shading without one, and where a marked car is placed.
+// `platform` is the template's ad_platform. Safe-zone guides come from the template only; the app
+// draws none of its own. `zone` is not shown: it is where a marked car is placed without `safe`.
 // Template sizes also have `safe`: the dashed yellow car box.
 const margins = (top, right, bottom, left) => ({ top, right, bottom, left })
 
@@ -26,6 +26,23 @@ const social = (id, name, width, height, zone, platform = 'Default') => ({
   zone,
   platform,
 })
+
+// Where a platform moves the template's text, the car box moves with it: it sits between the headline
+// and the legal copy, measured from template renders. Other platforms and sizes keep `safe`.
+const PLATFORM_BOXES = {
+  '1440x2560': {
+    default: margins(763, 85, 592, 85),
+    pinterest: margins(763, 85, 592, 85), // 9:16 renders like Default
+    'meta stories - old': margins(763, 85, 797, 85),
+    'meta stories & reels': margins(763, 85, 1066, 85),
+    tiktok: margins(763, 410, 1163, 162), // clear of the buttons at lower right
+    'google ad': margins(704, 259, 1045, 66),
+  },
+  '1440x1440': { 'google ad': margins(380, 106, 640, 106) },
+  '1440x1800': { 'google ad': margins(374, 98, 770, 98) },
+}
+
+export const carBox = (size, platform) => PLATFORM_BOXES[size.id]?.[platform.trim().toLowerCase()] ?? size.safe
 
 export const SIZES = [
   // Car boxes measured from template renders, accurate to a few pixels.

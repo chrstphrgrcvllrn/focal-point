@@ -1,3 +1,4 @@
+import { carBox } from '../data/presets.js'
 import { extensionFor } from './extension.js'
 import { coverPosition, findRef, layoutBox, parsePosition } from './position.js'
 import { findImage } from './template.js'
@@ -19,7 +20,9 @@ export const sizeCards = (state, images, sizes) =>
   state.versions.flatMap((version, index) => {
     const image = images[version.imageId]
     if (!image) return []
-    return sizes.map((size, sizeIndex) => {
+    return sizes.map((preset, sizeIndex) => {
+      const platform = state.view?.adPlatform || preset.platform || 'Default'
+      const size = preset.set === 'template' ? { ...preset, safe: carBox(preset, platform) } : preset
       const ref = findRef(state.refs, version.name, size.id)
       const box = layoutBox(image, size)
       const before = ref?.position ?? coverPosition(box, size)
@@ -49,12 +52,14 @@ export const feedCards = (state, images, rows, presets) =>
     const preset = presets.find((s) => s.id === id)
     // The red platform guide comes from the template itself, so only the car box is kept.
     const size = { id, label: id, width: row.width, height: row.height, safe: preset?.safe, platform: preset?.platform }
+    size.safe = carBox(size, state.view?.adPlatform || row.data.ad_platform || size.platform || 'Default')
     const version = findImage(row.data.imgBackground, state.versions)
     const image = version && images[version.imageId]
     const card = {
       key: row.key,
       order,
-      title: row.set,
+      // The sheet's "Version Name"; a sheet without one falls back to the creative's name.
+      title: row.data.name || row.set,
       name: row.data.imgBackground?.split('/').pop() ?? '',
       row: row.n,
       data: row.data,
