@@ -11,7 +11,7 @@ export function pickTemplateFiles(list) {
   const index = files
     .filter((f) => /(^|\/)index\.html$/i.test(f.path))
     .sort((a, b) => a.path.split('/').length - b.path.split('/').length)[0]
-  if (!index) throw new Error('No index.html in that folder.')
+  if (!index) throw new Error('No index.html in that template.')
   const root = index.path.slice(0, -'index.html'.length)
   const kept = files
     .filter((f) => f.path.startsWith(root))

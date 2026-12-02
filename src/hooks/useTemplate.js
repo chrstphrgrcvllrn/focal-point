@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { clearTemplate, getTemplate, putTemplate } from '../lib/storage.js'
 import { pickTemplateFiles, prepareTemplate } from '../lib/template.js'
+import { unzipTemplate } from '../lib/templateZip.js'
 
 export function useTemplate(onError) {
   const [template, setTemplate] = useState(null)
@@ -28,7 +29,9 @@ export function useTemplate(onError) {
 
   const load = useCallback(
     async (files) => {
-      const picked = pickTemplateFiles(files)
+      const [first] = files
+      const zip = files.length === 1 && !first.webkitRelativePath && /\.zip$/i.test(first.name)
+      const picked = pickTemplateFiles(zip ? unzipTemplate(new Uint8Array(await first.arrayBuffer()), first.name) : files)
       show(await prepareTemplate(picked))
       try {
         await putTemplate(picked)

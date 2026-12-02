@@ -51,7 +51,7 @@ without leaving empty canvas, the size is reported as needing extension.
 
 ## Template and CSV feed
 
-1. **Template folder**: the folder holding `index.html`, `styles`, `fonts` and `images`.
+1. **Template**: choose **Folder** or **Zip file**, holding `index.html`, `styles`, `fonts` and `images`.
 2. **Feed**: CSV or XLSX, one preview per row. A workbook's `ad version` sheet is used. Needs a size column (`Template` or `width x height`).
 3. **Add images**: matched to `imgBackground` (or `IMAGE LINK`) by file name.
 
@@ -82,7 +82,7 @@ in IndexedDB.
   image per size with the template; (4) one image for all with the template; (5) template, feed and
   its images. The page stays until everything the route needs is added,
   ticking each card; then the top box and toolbar take over.
-- **Top box:** Add images, Template folder, Feed. Images can also be dropped there. Beside it are the
+- **Top box:** Add images, Template, Feed. Images can also be dropped there. Beside it are the
   help (**?**, which also opens on the first visit), light / dark button and **…** (Load positions, Clear everything).
 - **Toolbar:** Previews / Feed table, **Sizes** (which set, and tick the ones you need) and
   **Files** (the images) on the left, then **Sort by**

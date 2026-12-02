@@ -463,7 +463,7 @@ export default function App() {
   const route = ROUTES.find((r) => r.id === view.route)
   const stillNeeded = (route?.needs ?? [])
     .filter((key) => !pickers.loaded[key])
-    .map((key) => ({ images: 'images', template: 'template folder', feed: 'feed' })[key])
+    .map((key) => ({ images: 'images', template: 'template', feed: 'feed' })[key])
   // The start page stays until everything the route uses is added. Once through, later removals
   // don't send the user back.
   const ready = Boolean(route) && !stillNeeded.length
@@ -717,7 +717,7 @@ export default function App() {
         {feed ? <>{state.feed.name} <span className="row-count">({feed.rows.length} rows)</span></> : 'none'}
         {stillNeeded.length > 0 && <span className="still-needed"> · Still to add for your route: {stillNeeded.join(', ')}</span>}
       </p>
-      {set === 'feed' && !template && <p className="edited">Add the template folder to see rows with copy, logo and safe-zone guide.</p>}
+      {set === 'feed' && !template && <p className="edited">Add the template (folder or zip) to see rows with copy, logo and safe-zone guide.</p>}
       {unnamed.length > 0 && <p className="bad">No image named in row {unnamed.join(', ')}.</p>}
 
       {showTable && sheets.length > 1 && (

@@ -613,3 +613,10 @@ dialog.noimage[open] { display: flex; flex-direction: column; }
 .start-card.ready .icon, .start-card.ready span { color: var(--good); }
 .start-card.ready span { max-width: 100%; font-weight: 700; overflow-wrap: anywhere; }
 p.still-needed { margin: 0; }
+
+/* Folder or zip, inside the template's start card. */
+.template-choices { display: flex; gap: 8px; }
+.template-choices .file { padding: 6px 12px; font-size: 12px; }
+div.start-card:hover { background: transparent; }
+div.start-card.pending:hover { background: var(--todo-soft); }
+label.menu-item.file { cursor: pointer; }

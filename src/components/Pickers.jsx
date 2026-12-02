@@ -1,4 +1,10 @@
 import { ArrowUpTrayIcon, FolderIcon, TableCellsIcon } from '@heroicons/react/24/outline'
+import Menu from './Menu.jsx'
+
+const TEMPLATE_INPUTS = [
+  ['Folder', 'Template folder', { webkitdirectory: '' }],
+  ['Zip file', 'Template zip', { accept: '.zip,application/zip' }],
+]
 
 // The three things to load. Large cards on the empty page, ordinary buttons once something is in.
 // Each stays orange until it has something.
@@ -6,7 +12,7 @@ export default function Pickers({ large, loaded, route, added, onImages, onTempl
   const pickers = [
     { key: 'images', title: 'Add images', note: 'Click, or drag and drop', Icon: ArrowUpTrayIcon, accept: 'image/*', multiple: true, onFiles: onImages },
     // webkitdirectory lets the picker choose the whole template folder.
-    { key: 'template', title: 'Template folder', note: 'Optional: real text and elements', Icon: FolderIcon, webkitdirectory: '', onFiles: onTemplate },
+    { key: 'template', title: 'Template', note: 'Optional: real text and elements', Icon: FolderIcon, onFiles: onTemplate },
     { key: 'feed', title: 'Feed (CSV / XLSX)', note: 'Optional: the full output', Icon: TableCellsIcon, accept: '.csv,.xlsx,text/csv', onFiles: ([file]) => onFeed(file) },
   ]
 
@@ -16,22 +22,55 @@ export default function Pickers({ large, loaded, route, added, onImages, onTempl
   if (route?.needs.includes('feed')) notes.images = 'The images your feed names'
 
   // Once loaded, all three look the same.
-  return shown.map(({ key, title, note, Icon, onFiles, ...input }) => (
+  const changed = (onFiles) => (event) => {
+    const files = [...event.target.files]
+    event.target.value = ''
+    // The template choices sit in a menu, which a file input doesn't close by itself.
+    const menu = event.target.closest('details')
+    if (menu) menu.open = false
+    if (files.length) onFiles(files)
+  }
+  const state = (key) => (loaded[key] ? (large ? 'ready' : '') : 'pending')
+  const info = (key, note) => (added?.[key] ? `✓ ${added[key]}` : (notes?.[key] ?? note))
+
+  // A template comes as a folder or a .zip, and one file input can't offer both.
+  const template = ({ key, title, note, Icon, onFiles }) => {
+    const choices = (className) =>
+      TEMPLATE_INPUTS.map(([label, name, props]) => (
+        <label key={name} className={`${className} file`}>
+          {label}
+          <input type="file" aria-label={name} {...props} onChange={changed(onFiles)} />
+        </label>
+      ))
+    return large ? (
+      <div key={key} className={`start-card ${state(key)}`}>
+        <Icon className="icon" />
+        <strong>{title}</strong>
+        <span>{info(key, note)}</span>
+        <div className="template-choices">{choices('btn')}</div>
+      </div>
+    ) : (
+      <Menu key={key} align="left" className={`btn ${state(key)}`} label={<><Icon className="icon" />{title}</>}>
+        {choices('menu-item')}
+      </Menu>
+    )
+  }
+
+  return shown.map((picker) => {
+    if (picker.key === 'template') return template(picker)
+    const { key, title, note, Icon, onFiles, ...input } = picker
+    return (
     <label key={key} title={loaded[key] ? undefined : 'Nothing selected yet'}
-      className={`${large ? 'start-card' : 'btn'} file ${loaded[key] ? (large ? 'ready' : '') : 'pending'}`}>
+      className={`${large ? 'start-card' : 'btn'} file ${state(key)}`}>
       <Icon className="icon" />
       {large ? (
         <>
           <strong>{title}</strong>
-          <span>{added?.[key] ? `✓ ${added[key]}` : (notes?.[key] ?? note)}</span>
+          <span>{info(key, note)}</span>
         </>
       ) : title}
-      <input type="file" {...input}
-        onChange={(event) => {
-          const files = [...event.target.files]
-          event.target.value = ''
-          onFiles(files)
-        }} />
+      <input type="file" {...input} onChange={changed(onFiles)} />
     </label>
-  ))
+    )
+  })
 }
