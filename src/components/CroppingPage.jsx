@@ -6,7 +6,7 @@ import { useImages } from '../hooks/useImages.js'
 import { useTemplate } from '../hooks/useTemplate.js'
 import { sizeCards, withPosition } from '../lib/cards.js'
 import { croppingPrompt } from '../lib/croppingPrompt.js'
-import { addStep, removeLatestStep, stepsOf } from '../lib/croppingSteps.js'
+import { addStep, finalStep, nameStep, removeLatestStep, stepsOf } from '../lib/croppingSteps.js'
 import { combine, describe, extendedSize, needsExtension } from '../lib/extension.js'
 import { positionFor } from '../lib/focal.js'
 import { croppingImages, loadCropping, loadState, saveCropping } from '../lib/storage.js'
@@ -19,7 +19,7 @@ import Toast from './Toast.jsx'
 
 // Its own page: images and positions are kept apart from the main page's. Only the template and the
 // ticked sizes are read from there, and nothing is written back.
-const initial = { versions: [], moved: {}, marks: {}, sizes: null }
+const initial = { versions: [], moved: {}, marks: {}, sizes: null, tab: 'sizes', proposal: {} }
 
 const without = (object, key) => {
   const { [key]: _, ...rest } = object
@@ -40,8 +40,11 @@ export default function CroppingPage() {
   const [state, setState] = useCroppingState(setMessage)
   const [toast, setToast] = useState(null)
   const [marking, setMarking] = useState(null) // versionId whose car is being marked
-  const [proposal, setProposal] = useState({}) // card key -> position awaiting approval
-  const { images, add, remove } = useImages(setMessage, croppingImages)
+  const { images, add, remove, clear } = useImages(setMessage, croppingImages)
+  // Card key -> position awaiting approval. Saved too, so a refresh brings the pop-up back.
+  const { proposal } = state
+  const setProposal = (next) =>
+    setState((s) => ({ ...s, proposal: typeof next === 'function' ? next(s.proposal) : next }))
   const { template } = useTemplate(setMessage)
   const closeToast = useCallback(() => setToast(null), [])
 
@@ -54,7 +57,12 @@ export default function CroppingPage() {
   const chosen = new Set(state.sizes ?? main.chosenSizes ?? [])
   const presets = SIZES.filter((size) => chosen.has(size.id))
   const versions = state.versions.filter((version) => images[version.imageId])
-  const cards = sizeCards({ ...state, refs: [], content: {} }, images, presets)
+  // Each design that has a final file, showing that file.
+  const finals = versions.flatMap((version) => {
+    const final = finalStep(stepsOf(version))
+    return final && images[final.imageId] ? [{ ...version, imageId: final.imageId, file: final.name }] : []
+  })
+  const cards = sizeCards({ ...state, versions: finals, refs: [], content: {} }, images, presets)
   const waiting = cards
     .filter((card) => proposal[card.key])
     .map((card) => withPosition({ ...card, before: card.after, proposed: true }, proposal[card.key]))
@@ -84,7 +92,7 @@ export default function CroppingPage() {
   }
   const removeLatest = (version) => {
     if (!window.confirm(`Remove the latest version of ${version.name}?`)) return
-    remove(version.imageId)
+    remove(stepsOf(version).at(-1).imageId)
     setState((s) => removeLatestStep(s, version.id, images))
     setProposal({})
   }
@@ -92,6 +100,14 @@ export default function CroppingPage() {
     if (!window.confirm(`Remove ${version.name} and all its versions?`)) return
     for (const step of stepsOf(version)) remove(step.imageId)
     setState((s) => ({ ...s, versions: s.versions.filter((v) => v.id !== version.id), moved: without(s.moved, version.id) }))
+  }
+
+  // Nothing on this page is removed except here and by the bins.
+  const clearAll = () => {
+    if (!window.confirm('Delete every image, version and position on the cropping page?')) return
+    clear()
+    setState(initial)
+    setMessage('')
   }
 
   const save = (list) =>
@@ -135,7 +151,7 @@ export default function CroppingPage() {
     onChange: (position) => move(card, position),
     onReset: () => reset(card),
   })
-  const marked = versions.find((version) => version.id === marking)
+  const marked = finals.find((version) => version.id === marking)
   const home = window.location.pathname.replace(/cropping\/?$/, '')
 
   return (
@@ -155,7 +171,7 @@ export default function CroppingPage() {
               onChange={(e) => { addImages([...e.target.files]); e.target.value = '' }} />
           </label>
           <SizeMenu sizes={SIZES} chosen={chosen} onTick={tickSizes}
-            counts={Object.fromEntries(presets.map((size) => [size.id, versions.length]))} />
+            counts={Object.fromEntries(presets.map((size) => [size.id, finals.length]))} />
           {state.sizes && (
             <button type="button" className="pill" onClick={() => setState((s) => ({ ...s, sizes: null }))}>
               Use main page’s sizes
@@ -164,25 +180,36 @@ export default function CroppingPage() {
           <button type="button" className="pill" onClick={() => copy(croppingPrompt, 'Cropping prompt copied.')}>
             <ClipboardDocumentIcon className="icon small" />Copy prompt
           </button>
+          <button type="button" className="pill cropping-clear" disabled={!state.versions.length} onClick={clearAll}>
+            <TrashIcon className="icon small" />Clear
+          </button>
         </div>
         <details className="cropping">
           <summary>Read the prompt for the AI agent</summary>
           <pre>{croppingPrompt}</pre>
         </details>
         {message && <p className="status" role="status">{message}</p>}
+        <nav className="tabs">
+          {[['sizes', 'Sizes'], ['compare', 'Before and after']].map(([id, text]) => (
+            <button key={id} type="button" aria-pressed={state.tab === id} onClick={() => setState((s) => ({ ...s, tab: id }))}>
+              {text}
+            </button>
+          ))}
+        </nav>
         {!versions.length && <p>Add an image to see it on your sizes.</p>}
-        {versions.length > 0 && !presets.length && <p>No sizes selected. Tick them under Sizes.</p>}
+        {state.tab === 'sizes' && versions.length > 0 && !presets.length && <p>No sizes selected. Tick them under Sizes.</p>}
 
         {versions.map((version) => {
           const list = cards.filter((card) => card.versionId === version.id)
-          const image = images[version.imageId]
+          const final = finals.find((f) => f.id === version.id)
+          const image = images[(final ?? version).imageId]
           const total = combine(list.map((card) => card.extension))
           const target = extendedSize(image, total)
           const steps = stepsOf(version)
           return (
             <section key={version.id}>
               <h2 className="cropping-image">
-                {version.name} <span>Version {steps.length} · {image.width}×{image.height}</span>
+                {version.name} <span>{steps.length} {steps.length === 1 ? 'version' : 'versions'} · {image.width}×{image.height}</span>
                 <label className="pill cropping-add">
                   <ArrowUpTrayIcon className="icon small" />Add new version
                   <input type="file" accept="image/*" aria-label={`Add a new version of ${version.name}`}
@@ -195,15 +222,21 @@ export default function CroppingPage() {
                   <TrashIcon className="icon small" />
                 </button>
               </h2>
-              {steps.length > 1 && <BeforeAfter steps={steps} images={images} />}
-              {list.length > 0 && (needsExtension(total)
-                ? <p className="bad">Needs more image: {describe(total)}. New size: {target.width}×{target.height}.</p>
-                : <p className="status-badge ok">Enough for the ticked sizes</p>)}
-              <div className="group wrap">
-                {list.map((card) => (
-                  <Card key={card.key} card={card} {...cardProps(card)} onMark={() => setMarking(version.id)} />
-                ))}
-              </div>
+              {state.tab === 'compare' ? <BeforeAfter steps={steps} images={images}
+                onName={(index, stage) => setState((s) => nameStep(s, version.id, index, stage))} /> : (
+                <>
+                  {final ? <p>Showing <b>{final.file}</b></p>
+                    : <p>No final file yet. Sizes only uses files named final.jpg, final_v2.jpg and so on.</p>}
+                  {list.length > 0 && (needsExtension(total)
+                    ? <p className="bad">Needs more image: {describe(total)}. New size: {target.width}×{target.height}.</p>
+                    : <p className="status-badge ok">Enough for the ticked sizes</p>)}
+                  <div className="group wrap">
+                    {list.map((card) => (
+                      <Card key={card.key} card={card} {...cardProps(card)} onMark={() => setMarking(version.id)} />
+                    ))}
+                  </div>
+                </>
+              )}
             </section>
           )
         })}

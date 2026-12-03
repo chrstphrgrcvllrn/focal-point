@@ -55,9 +55,13 @@ without leaving empty canvas, the size is reported as needing extension.
 `http://localhost:5173/focal-point/cropping` is a separate page for making sure an image has enough
 cropping room. It reads the template and ticked **Sizes** from the main page (refresh after changing
 them there) and writes nothing back: its images and positions are its own. It has no feed.
+Everything on it is kept over a refresh, including a pop-up waiting for approval, until **Clear** (or
+an image's bin).
 
-**Add new version** on an image keeps each step: **Before and after** shows every version beside the
-one before it, and the sizes use the latest. A version of a different width or height starts its
+Add one image per design; each has its own versions. **Add new version** keeps each step: the
+**Before and after** tab shows every version in order, each with a stage name you can type or pick.
+The **Sizes** tab only uses files named `final.jpg`,
+`final_v2.jpg` and so on, the highest number first; without one it shows no previews. A version of a different width or height starts its
 positions and car mark afresh.
 
 Each image says whether it is enough or how many pixels it needs per side. **Copy prompt** gives an

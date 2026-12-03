@@ -680,12 +680,13 @@ label.menu-item.file { cursor: pointer; }
 .cropping-image span { color: var(--text-3); font-size: 12px; font-weight: 400; }
 .cropping-image button { padding: 4px 8px; }
 section > .status-badge { width: fit-content; }
+.panel > .tabs { width: fit-content; margin: 12px 0; }
 .cropping-image { flex-wrap: wrap; }
 .cropping-image label, .cropping-image button { font-size: 13px; }
-.before-after { margin: 8px 0 12px; }
-.before-after summary { cursor: pointer; font-weight: 700; }
-.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
-.pair figure { margin: 0; }
-.panel .pair figure { display: block; }
-.panel .pair figcaption { display: block; margin-bottom: 6px; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
-.pair img { display: block; max-width: 100%; max-height: 420px; background: var(--muted); }
+.stages { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin: 8px 0 16px; padding: 0; list-style: none; }
+.stages li { width: min(420px, 100%); }
+.stages input { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-weight: 700; }
+.stages p { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+.stages img { display: block; max-width: 100%; max-height: 420px; background: var(--muted); }
+.cropping-clear { color: var(--bad); }
+.cropping-clear:disabled { opacity: 0.5; }
