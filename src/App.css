@@ -683,8 +683,9 @@ section > .status-badge { width: fit-content; }
 .panel > .tabs { width: fit-content; margin: 12px 0; }
 .cropping-image { flex-wrap: wrap; }
 .cropping-image label, .cropping-image button { font-size: 13px; }
-.stages { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin: 8px 0 16px; padding: 0; list-style: none; }
-.stages li { width: min(420px, 100%); }
+/* One line per design: more stages scroll sideways. */
+.stages { display: flex; gap: 16px; align-items: flex-start; margin: 8px 0 16px; padding: 2px 2px 10px; overflow-x: auto; list-style: none; }
+.stages li { flex: 0 0 min(360px, 100%); }
 .stages input { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-weight: 700; }
 .stages p { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
 .stages img { display: block; max-width: 100%; max-height: 420px; background: var(--muted); }
