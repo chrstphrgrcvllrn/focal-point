@@ -69,14 +69,20 @@ export function applyEdits(parsed, moved, gradients = {}, content = {}) {
   return { table, edits }
 }
 
-// The uploaded file with those edits; everything else is untouched.
-export function updatedFeed(feed, parsed, moved, gradients, content) {
+// The uploaded file with those edits; everything else is untouched. `others` are the workbook's
+// other tabs as { feed, content }.
+export function updatedFeed(feed, parsed, moved, gradients, content, others = []) {
   const { table, edits } = applyEdits(parsed, moved, gradients, content)
   const name = feed.name.replace(/(\.[a-z]+)?$/i, `_updated.${feed.xlsx ? 'xlsx' : 'csv'}`)
   if (feed.xlsx) {
-    const source = fromBase64(feed.xlsx)
-    const arranged = parsed.lines ? arrangeSheet(source, parsed.sheet.path, parsed.header, parsed.lines) : source
-    const bytes = writeCells(arranged, parsed.sheet.path, edits)
+    const write = (source, sheet, cells) => {
+      const arranged = sheet.lines ? arrangeSheet(source, sheet.sheet.path, sheet.header, sheet.lines) : source
+      return cells.length ? writeCells(arranged, sheet.sheet.path, cells) : arranged
+    }
+    const bytes = others.reduce(
+      (source, other) => write(source, other.feed, applyEdits(other.feed, {}, {}, other.content).edits),
+      write(fromBase64(feed.xlsx), parsed, edits),
+    )
     return { name, blob: new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) }
   }
   return { name, blob: new Blob([`﻿${toCsv(table)}`], { type: 'text/csv' }) }

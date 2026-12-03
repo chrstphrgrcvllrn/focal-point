@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editedElements, editRows, feedFields, setCell } from './content.js'
+import { editedElements, editRows, feedFields, setCell, reportingLabel } from './content.js'
 import { applyEdits, parseFeed } from './feed.js'
 import { EMPTY, newLayer } from './gradient.js'
 
@@ -65,5 +65,20 @@ describe('editedElements', () => {
       { name: 'copyLegal', value: 'x' },
     ])
     expect(editedElements({ content: {} })).toEqual([])
+  })
+})
+
+describe('reporting label', () => {
+  const config = {
+    reportingLabel: '{naming_code}_{naming_cta}_{naming_length}-{width}x{height}',
+    naming_code: { value: '{campaignCode}' },
+    naming_cta: { value: '{LM/SU}' },
+    naming_length: { value: 'NU' },
+  }
+
+  it('fills the row cells, else the template default', () => {
+    expect(reportingLabel(config, { naming_code: 'GMC1086', naming_cta: '' }, { width: 1200, height: 628 }))
+      .toBe('GMC1086_{LM/SU}_NU-1200x628')
+    expect(reportingLabel({}, {}, { width: 1, height: 1 })).toBe('')
   })
 })

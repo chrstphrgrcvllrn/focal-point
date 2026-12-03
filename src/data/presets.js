@@ -1,15 +1,17 @@
 // Margins are in px of each size.
 // `platform` is the template's ad_platform. Safe-zone guides come from the template only; the app
 // draws none of its own. `zone` is not shown: it is where a marked car is placed without `safe`.
-// Template sizes also have `safe`: the dashed yellow car box.
+// The sizes a feed uses (set 'template') also have `safe`: the dashed yellow car box. The list is the
+// app's own, not read from a loaded template.
 const margins = (top, right, bottom, left) => ({ top, right, bottom, left })
 
 const META = 'Meta Stories & Reels'
 
-const template = (width, height, safe, zone, platform = 'Default') => ({
+// Named by platform and aspect ratio, as each platform lists them.
+const template = (name, width, height, safe, zone, platform = 'Default') => ({
   id: `${width}x${height}`,
   set: 'template',
-  label: `${width}x${height}`,
+  label: `${name} · ${width}x${height}`,
   width,
   height,
   safe,
@@ -46,18 +48,41 @@ export const carBox = (size, platform) => PLATFORM_BOXES[size.id]?.[platform.tri
 
 export const SIZES = [
   // Car boxes measured from template renders, accurate to a few pixels.
-  template(1440, 1440, margins(560, 106, 162, 106), undefined, META),
-  template(1440, 1800, margins(396, 98, 184, 98), undefined, META),
-  template(1440, 2560, margins(763, 85, 1066, 85), margins(358, 85, 896, 85), META),
-  template(1200, 628, margins(236, 43, 87, 76)),
-  template(1200, 1200, margins(467, 87, 133, 88)),
-  template(1200, 1600, margins(343, 80, 158, 82)),
-  template(1000, 1500, margins(605, 78, 278, 82)),
-  // Margins match the template's guide images. LinkedIn has no guide there or officially.
-  social('meta-reels', 'Meta Stories & Reels', 1080, 1920, margins(269, 65, 672, 65), META),
-  social('tiktok', 'TikTok', 1080, 1920, margins(169, 124, 484, 121), 'TikTok'),
-  social('pinterest', 'Pinterest 2:3', 1000, 1500, margins(270, 195, 790, 65), 'Pinterest'),
-  social('linkedin-landscape', 'LinkedIn 1.91:1', 1200, 627, margins(63, 120, 63, 120)),
-  social('linkedin-square', 'LinkedIn 1:1', 1200, 1200, margins(120, 120, 120, 120)),
-  social('linkedin-vertical', 'LinkedIn 4:5', 1080, 1350, margins(135, 108, 135, 108)),
+  template('Meta 1:1', 1440, 1440, margins(560, 106, 162, 106), undefined, META),
+  template('Meta 4:5', 1440, 1800, margins(396, 98, 184, 98), undefined, META),
+  template('Meta 9:16', 1440, 2560, margins(763, 85, 1066, 85), margins(358, 85, 896, 85), META),
+  // Carousel cards: Meta asks for at least 1080 wide, against 1440 for a single image.
+  social('1080x1080', 'Meta Carousel 1:1', 1080, 1080, undefined, META),
+  social('1080x1350', 'Meta Carousel 4:5', 1080, 1350, undefined, META),
+  template('LinkedIn 1.91:1', 1200, 628, margins(236, 43, 87, 76)),
+  template('LinkedIn 1:1', 1200, 1200, margins(467, 87, 133, 88)),
+  template('LinkedIn 4:5', 1200, 1600, margins(343, 80, 158, 82)),
+  template('Pinterest 2:3', 1000, 1500, margins(605, 78, 278, 82)),
+  // Margins match the template's guide image.
+  social('tiktok', 'TikTok 9:16', 1080, 1920, margins(169, 124, 484, 121), 'TikTok'),
+  // No ad_platform of their own in the template, so Default and no zone.
+  social('youtube', 'YouTube 16:9', 1920, 1080),
+  social('youtube-shorts', 'YouTube Shorts 9:16', 1080, 1920),
 ]
+
+// For a list of sizes: in the order above, each under its platform and ratio. A feed's sizes are
+// known only by their pixels, so they are looked up here.
+const place = (id) => {
+  const at = SIZES.findIndex((size) => size.id === id)
+  return at < 0 ? SIZES.length : at
+}
+export const listedSizes = (sizes) =>
+  [...sizes].sort((a, b) => place(a.id) - place(b.id))
+    .map((size) => ({ ...size, label: SIZES[place(size.id)]?.label ?? size.label }))
+
+// The same list under each platform: "LinkedIn 1:1 · 1200x1200" is LinkedIn's "1:1 · 1200x1200".
+export function sizeGroups(sizes) {
+  const groups = new Map()
+  for (const size of listedSizes(sizes)) {
+    const known = SIZES.some((preset) => preset.id === size.id)
+    const platform = known ? size.label.split(' ')[0] : 'Other'
+    if (!groups.has(platform)) groups.set(platform, [])
+    groups.get(platform).push({ id: size.id, text: known ? size.label.slice(platform.length + 1) : size.label })
+  }
+  return [...groups].map(([platform, items]) => ({ platform, items }))
+}

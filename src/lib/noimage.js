@@ -1,21 +1,16 @@
 // A platform only uses some sizes. Its other rows get noimage.png instead of a background.
 import { editRows, setCell } from './content.js'
+import { PLATFORMS, platformOf } from './platforms.js'
 
 export const NO_IMAGE = 'noimage.png'
 
 export const isNoImage = (value = '') => /(^|\/)no[_-]?image\.[a-z]+$/i.test(value.trim())
 
-export const PLATFORM_SIZES = {
-  Meta: ['1440x1440', '1440x1800', '1440x2560'],
-  LinkedIn: ['1200x628', '1200x1200', '1200x1600'],
-  Pinterest: ['1000x1500'],
-}
+export const PLATFORM_SIZES = Object.fromEntries(
+  Object.entries(PLATFORMS).map(([platform, sizes]) => [platform, sizes.map(([, size]) => size)]),
+)
 
-// Read from the name, e.g. "See-1-LinkedIn_Defender_…". Other names belong to no platform.
-export function platformOf(name = '') {
-  const found = /(?:^|[-_ ])(meta|linkedin|pinterest)(?=[-_ ]|$)/i.exec(name)
-  return found && Object.keys(PLATFORM_SIZES).find((p) => p.toLowerCase() === found[1].toLowerCase())
-}
+export { platformOf }
 
 // The sheet's image columns, such as imgBackground, imgCar and the stickers.
 export const imageElements = (feed) =>

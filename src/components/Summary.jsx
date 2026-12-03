@@ -10,8 +10,8 @@ import { combine, describe, extendedSize, needsExtension, prompt } from '../lib/
 import { downloadPadded } from '../lib/images.js'
 import { shortName } from '../lib/names.js'
 
-// One image in the Files menu: tick to show its previews; its verdict across the sizes in the set.
-export default function Summary({ version, image, cards, noSizes, selected, onToggle, onMark, onRemove, onMessage, onCopy }) {
+// One image in the Images menu: tick to show its previews; its verdict across the sizes in the set.
+export default function Summary({ version, image, cards, noSizes, selected, onToggle, onOnly, onMark, onRemove, onMessage, onCopy }) {
   const total = combine(cards.map((c) => c.extension))
   const short = cards.filter((c) => needsExtension(c.extension))
   const stretched = Math.max(1, ...cards.map((c) => c.stretch))
@@ -44,6 +44,10 @@ export default function Summary({ version, image, cards, noSizes, selected, onTo
           </span>
         </span>
       </label>
+      <button type="button" className="only" aria-label={`Only ${version.name}`} title="Show only this image"
+        onClick={(e) => { e.stopPropagation(); onOnly() }}>
+        Only
+      </button>
       <Menu ariaLabel={`Actions for ${version.name}`} className="file-more" align="card"
         label={<EllipsisHorizontalIcon className="icon" />}>
         {detail && <p className="menu-note">Needs {detail}</p>}

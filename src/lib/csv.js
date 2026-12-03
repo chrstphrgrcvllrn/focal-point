@@ -1,6 +1,6 @@
-export function parseCsv(input) {
+export function parseCsv(input, separator) {
   const text = input.replace(/^﻿/, '')
-  const delimiter = text.split('\n')[0].includes('\t') ? '\t' : ','
+  const delimiter = separator ?? (text.split('\n')[0].includes('\t') ? '\t' : ',')
   const rows = []
   let row = []
   let cell = ''

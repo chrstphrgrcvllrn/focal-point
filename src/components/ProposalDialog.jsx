@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import Card from './Card.jsx'
 
 // Current beside proposed for each size. Nothing is saved until approved.
-export default function ProposalDialog({ cards, cardProps, onApprove, onDiscard }) {
+export default function ProposalDialog({ cards, cardProps, onApprove, onApproveOne, onDiscard }) {
   const dialog = useRef(null)
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function ProposalDialog({ cards, cardProps, onApprove, onDiscard 
       </header>
       <div className="proposal-list">
         {cards.map((card) => (
-          <Card key={card.key} card={card} {...cardProps(card)} />
+          <Card key={card.key} card={card} {...cardProps(card)} onApprove={() => onApproveOne(card)} />
         ))}
       </div>
       <footer>

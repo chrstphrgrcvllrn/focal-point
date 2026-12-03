@@ -46,8 +46,25 @@ CSS alone.
 
 **Mark car / focal point** on an image: drag a box around the car (sets position and size) or click a
 point (position only). Every size using that image gets a proposed position inside its car box or safe
-zone, shown beside the current one in a pop-up. Nothing is saved until **Approve all**. Where the car cannot fit
+zone, shown beside the current one in a pop-up. Nothing is saved until you press **Approve** on a
+preview, or **Approve all**. Where the car cannot fit
 without leaving empty canvas, the size is reported as needing extension.
+
+## Cropping page
+
+`http://localhost:5173/focal-point/cropping` is a separate page for making sure an image has enough
+cropping room. It reads the template and ticked **Sizes** from the main page (refresh after changing
+them there) and writes nothing back: its images and positions are its own. It has no feed.
+
+**Add new version** on an image keeps each step: **Before and after** shows every version beside the
+one before it, and the sizes use the latest. A version of a different width or height starts its
+positions and car mark afresh.
+
+Each image says whether it is enough or how many pixels it needs per side. **Copy prompt** gives an
+AI agent the whole job: combine PSD crops (export as JPG or PNG; the page can't open PSD), add the
+result, mark the car, and leave you to approve. The agent has to drive your own browser. The prompt
+sends the agent to `https://chrstphrgrcvllrn.github.io/focal-point/cropping`, which has its own saved
+files: load the template and sizes there, not on localhost.
 
 ## Template and CSV feed
 
@@ -64,8 +81,8 @@ new value.
 Each preview names the **safe zone** it uses (its `ad_platform`).
 
 **Safe-zone guides** come from the template: `ad_platform` (from the row or size)
-with `safeZoneGuide` shown. This applies to the template and social sizes too once a template
-is loaded. The template only has guides for some ratios, so others show none.
+with `safeZoneGuide` shown. This applies to the size list too once a template is
+loaded. The template only has guides for some ratios, so others show none.
 
 The template's scripts are not run. The app applies copy, colours, shadows, platform and layout
 itself, so compare against Hoxton before delivery; script-driven placement (such as stickers) may differ.
@@ -84,8 +101,9 @@ in IndexedDB.
   ticking each card; then the top box and toolbar take over.
 - **Top box:** Add images, Template, Feed. Images can also be dropped there. Beside it are the
   help (**?**, which also opens on the first visit), light / dark button and **…** (Load positions, Clear everything).
-- **Toolbar:** Previews / Feed table, **Sizes** (which set, and tick the ones you need) and
-  **Files** (the images) on the left, then **Sort by**
+- **Under the Template line:** **Sizes** (by platform; tick the ones you need), with a feed **Stage**,
+  and **Images**.
+- **Toolbar:** Previews / Feed table on the left, then **Sort by**
   Image, Size or, with a feed, Version Name. **Guides** are on/off icon buttons (Yellow line, Car box / point and, with a template,
   safeZoneGuide, Car guide, Grid; hover for the name). **View** (After
   only, Show CSS, arrow step), **Focus** on the right. The
@@ -96,9 +114,10 @@ in IndexedDB.
 **View − / +** steps through the preview sizes. **25% / 40% / 50% / 60% / 75% / 100%** show each banner at that share of its real pixels; **Default** fits it to
 its card.
 
-## Files
+## Images menu
 
-**Files** lists each image with a tick box, thumbnail and verdict (**Enough** or **Extend n of m**).
+**Images** lists each image with a tick box, thumbnail and verdict (**Enough** or **Extend n of m**).
+**Only** unticks every other image.
 Untick an image to hide its previews; **Select all** ticks or unticks everything. **…** has Mark car /
 focal point, Copy AI prompt, Download PNG to extend and Remove. Images the feed names but you haven't
 added are dashed lines (the button counts them as **missing**): pick or drop the file there.
@@ -111,54 +130,87 @@ for Default, Meta Stories - OLD, Meta Stories & Reels, TikTok and Google Ad; Goo
 
 ## One image for all sizes, or one per size
 
-The route chosen on the start page sets it, and can change it under **Sizes > Images**. With
+The route chosen on the start page sets it; **Clear everything** is the way back to that page. With
 **One image per size**, a size starts with a card for each file whose name states it (such as
 `car_1440x1800.jpg`), or one empty card. Choose the image on the card; **Same size, another image**
 adds the size again for a different image, and the bin removes that card.
-It applies to Template and Social sizes;
+It applies to the size list;
 feed rows keep their own `imgBackground`.
 
 ## Choosing sizes
 
+Without a feed, the previews are every image on the sizes you tick from the size list. Once a feed is
+loaded they are its rows, and the sizes are the ones it has (**Sizes** says so).
+
 No size is shown until you pick it. Adding images asks **Which sizes do you need?**; change the
 choice any time under **Sizes**.
+
+The list is named by platform and aspect ratio: Meta 1:1, 4:5 and 9:16, Meta Carousel 1:1 (1080x1080) and 4:5 (1080x1350), LinkedIn 1.91:1, 1:1 and
+4:5, Pinterest 2:3, TikTok 9:16, YouTube 16:9 (1920x1080) and YouTube Shorts 9:16 (1080x1920). It is the app's own list, not read from the loaded template. The
+carousel sizes, TikTok and the two YouTube sizes have no yellow car box; YouTube uses the Default setting.
 
 ## Feed table
 
 **Set noimage.png…** lists the rows whose platform (read from the Version Name) doesn't use their
 size, one platform at a time and grouped by size. Tick the **image elements** to write (the sheet's
 `img…` columns), enter the **Hoxton path of noimage.png** (kept for next time), tick the rows you
-want, then apply. Meta uses 1440x1440, 1440x1800 and 1440x2560; LinkedIn 1200x628, 1200x1200 and
+want, then apply. Meta uses 1440x1440, 1440x1800, 1440x2560 and the carousel's 1080x1080 and 1080x1350; LinkedIn 1200x628, 1200x1200 and
 1200x1600; Pinterest 1000x1500. A row's undo arrow takes it back; the download includes it.
 
-**Hide**, on both Previews and the Feed table, hides whatever uses noimage in the ticked image
-elements. The two are ticked separately.
+**Hide**, on the Feed table, hides rows that use noimage in the ticked image elements.
 
-Click a cell to edit it (Enter saves, Escape cancels, Shift+Enter adds a line). The previews and the
-download follow. With the template loaded, its array fields (such as `ad_platform`) are dropdowns.
-The button in each column heading sorts and filters by that column (screen only; the download keeps
-every row in its order). **Columns** picks which columns are shown (**Hide empty** drops the blank ones); hidden columns are
-still in the download. The arrow beside the row number undoes that row's edits.
+## Platform (Feed table, and Sizes on Previews)
 
-Each Version Name has its own colour, shared by its rows. **Add blank row**, under the table, adds one at
-the end. Beside each row number are buttons to duplicate or delete it (deleting asks first); **Undo row change** steps back. Previews and the download follow. A new row
-needs a size in its Template column to get a preview. A duplicate has the same name and size as its
-source, so change one before uploading. Only the ad rows tab changes, and the uploaded file is never
-touched. Rows can't be written into an XLSX tab that has formulas or merged data cells.
+On Previews, **Sizes** lists the sizes under their platforms; ticking a platform ticks all of them.
+With a feed, a row named for a platform (`See-1-LinkedIn_…`) shows only at that platform's sizes,
+unless **Include rows at another platform's size** is ticked. Rows named for no platform show at any
+size. The Feed table has its own **Platform** menu, which narrows its rows by the same rule.
 
-**Compact / Default / Tall** sets the row height. Compact also shrinks text and column widths so
-more of the sheet fits on screen; Tall gives each row more room.
+## Combining workbook tabs
 
-Drag the right edge of a column heading to set its width; double-click the edge, or **Reset widths**,
-to go back.
+When a workbook has tabs besides the ad rows (brand, offer, guide…), a **Combination** bar above the
+feed preview has its own **Combination** box: one dropdown for every tab, listing its Version Names. The
+preview is its ad row plus the values from each chosen option's line for the same size. **Set all
+shown…**, beside Images, opens a pop-up that sets one tab on every preview currently shown, asking
+first if that replaces differing choices.
 
-**Freeze column**, in a heading’s menu, keeps that column on screen while you scroll sideways.
+- A tab with a single option is used as is; the others stay at **Choose…** until picked.
+- A value the ad row already has is not replaced.
+- Options with no values are marked **(empty)**, and that pop-up says which choices change nothing.
+- A guide the chosen option sets to Show or Hide does that on its preview, whatever the toolbar
+  button says. Guides it leaves blank follow the button.
+- A guide option named `show` or `hide` with no guide cells filled in sets every guide that way.
+- The ad version rows, their download columns and the Edit pop-up don't include these values; each
+  stays in its own tab.
 
-**View in feed** under a preview opens the table at that row and outlines it. The eye beside a row
-number does the reverse.
+## Logo, car and sticker images
 
-An XLSX shows its tabs above the table. Only the tab holding the ad rows can be edited; the others are
-view only, with their own sort and filter. A CSV has no tabs.
+`logoImage`, `imgCar` and `imgSticker1`–`3` work like `imgBackground`: the sheet names the file, on
+any tab, and the added image with that name is used. Add it with **Add images**, by dropping it, or
+from its entry under **Images**; previews that still need it say so. A file the rows ask for this way
+is not used as a background. The template's own files need not be added. On the Feed table, a value matched to an image has its
+thumbnail before it.
+
+## Paste into many cells
+
+On the Feed table, on any tab: **Shift + click** a cell, then **Shift + click** another (or hold
+Shift and drag) to highlight the block between them. Paste to put the copied value in every
+highlighted cell. A block copied from a spreadsheet keeps its shape, repeating to fill the
+highlight. Copy takes the highlighted cells. Escape, or a click elsewhere, clears the highlight. A
+row's undo arrow takes back all of its edits.
+
+## Stage (Previews and Feed table)
+
+**Stage** narrows to See, Think or Do, or to one numbered group such as See 1, read from the start of
+the Version Name (`See-1-…`, `Think2_…`). Only what the feed has is listed; the menu is hidden when no
+name starts that way. It works together with Sizes (Previews) and Platform (Feed table), and each tab has its own choice.
+
+## Reporting label
+
+With a template and a feed, each preview shows its **Reporting label**: the pattern in `hoxton.json`
+filled with the size and the row's `naming_` cells, including those from the chosen combination. A
+blank cell takes the template's default, so what is still to fill shows as `{…}`. Click the label to
+select all of it.
 
 ## Edit a banner
 

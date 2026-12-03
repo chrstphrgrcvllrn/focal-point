@@ -1,11 +1,12 @@
 import Cell from './Cell.jsx'
 import ColumnMenu from './ColumnMenu.jsx'
+import ColumnSearch from './ColumnSearch.jsx'
 import { useFrozenColumns } from '../hooks/useFrozenColumns.js'
 import { useColumnWidths } from '../hooks/useColumnWidths.jsx'
 import RowHeight from './RowHeight.jsx'
 import { applyView, columnValues, headerRow, letters } from '../lib/tableView.js'
 
-// Another tab of the workbook, to look at only: it can be sorted and filtered, not edited.
+// A workbook tab without sizes, to look at only: it can be sorted and filtered, not edited.
 export default function SheetTable({ sheet, sort, filters, onView, rowHeight, onRowHeight, widths, onWidths, frozen, onFrozen }) {
   const { table } = sheet
   const header = headerRow(table)
@@ -38,7 +39,7 @@ export default function SheetTable({ sheet, sort, filters, onView, rowHeight, on
         {columnWidths.sized && (
           <button type="button" className="row-add" onClick={columnWidths.reset}>Reset widths</button>
         )}
-        <span className="table-hint">View only. Edit rows in the “ad version” tab.</span>
+        <span className="table-hint">View only: this tab has no Template column.</span>
       </div>
       <style>{columnWidths.css + frozenCss}</style>
       <div data-cols={columnWidths.id} className={`table-wrap ${rowHeight}`} tabIndex={0} role="region" aria-label={`${sheet.name} tab`}>
@@ -48,6 +49,8 @@ export default function SheetTable({ sheet, sort, filters, onView, rowHeight, on
               <th scope="col">Row</th>
               {columns.map((i) => (
                 <th key={i} scope="col" className={wide(i) ? 'wide' : undefined}>
+                  <ColumnSearch title={title(i)} filter={filters[title(i)]}
+                    onFilter={(filter) => onView({ filters: { ...filters, [title(i)]: filter } })} />
                   <small>{letters(i)}</small>
                   <span className="column-head">
                     <span className="column-title">{heading(i)}</span>

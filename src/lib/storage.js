@@ -29,9 +29,9 @@ export function saveState(state) {
   }
 }
 
-function openDb() {
+function openDb(name) {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 2)
+    const request = indexedDB.open(name, 2)
     request.onupgradeneeded = () => {
       for (const name of [STORE, TEMPLATE_STORE]) {
         if (!request.result.objectStoreNames.contains(name)) {
@@ -44,8 +44,8 @@ function openDb() {
   })
 }
 
-async function run(mode, action, storeName = STORE) {
-  const db = await openDb()
+async function run(mode, action, storeName = STORE, dbName = DB_NAME) {
+  const db = await openDb(dbName)
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, mode)
@@ -59,10 +59,32 @@ async function run(mode, action, storeName = STORE) {
   }
 }
 
-export const getAllImages = () => run('readonly', (store) => store.getAll())
-export const putImage = (record) => run('readwrite', (store) => store.put(record))
-export const deleteImage = (id) => run('readwrite', (store) => store.delete(id))
-export const clearImages = () => run('readwrite', (store) => store.clear())
+const imageStore = (dbName) => ({
+  getAll: () => run('readonly', (store) => store.getAll(), STORE, dbName),
+  put: (record) => run('readwrite', (store) => store.put(record), STORE, dbName),
+  delete: (id) => run('readwrite', (store) => store.delete(id), STORE, dbName),
+  clear: () => run('readwrite', (store) => store.clear(), STORE, dbName),
+})
+export const mainImages = imageStore(DB_NAME)
+// The cropping page keeps its own, so Clear everything on the main page leaves them alone.
+export const croppingImages = imageStore('focal-point-cropping')
+
+const CROPPING_KEY = 'focal-point:cropping:v1'
+export function loadCropping() {
+  try {
+    return JSON.parse(localStorage.getItem(CROPPING_KEY))
+  } catch {
+    return null
+  }
+}
+export function saveCropping(state) {
+  try {
+    localStorage.setItem(CROPPING_KEY, JSON.stringify(state))
+    return true
+  } catch {
+    return false
+  }
+}
 
 export const getTemplate = () => run('readonly', (store) => store.get('current'), TEMPLATE_STORE)
 export const putTemplate = (template) =>

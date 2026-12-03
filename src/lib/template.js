@@ -82,6 +82,10 @@ export function findImage(value, versions) {
   )
 }
 
+// The template's own copy of an image value, by path or else file name.
+export const templateImage = (template, value) =>
+  template.urls.get(resolvePath('', value)) ?? [...template.urls].find(([path]) => fileKey(path) === fileKey(value))?.[1]
+
 // Feed copy may hold line breaks and simple tags; drop everything else.
 function cleanCopy(value) {
   const holder = new DOMParser().parseFromString(value.replace(/\r?\n/g, '<br>'), 'text/html').body
@@ -99,7 +103,7 @@ function platformClass(config, label = 'Default') {
 }
 
 // One feed row in the template. Mirrors the template's creative.js and setDynamicContent.js.
-export function buildAd(template, data, imageUrl, guides) {
+export function buildAd(template, data, imageUrl, guides, uploads = []) {
   const { config } = template
   const doc = new DOMParser().parseFromString(`<!doctype html>${template.html}`, 'text/html')
   const container = doc.getElementById('container') ?? doc.body
@@ -109,7 +113,11 @@ export function buildAd(template, data, imageUrl, guides) {
     /guidelines/i.test(data.templateLayout ?? '') ? 'layout-brand-guidelines' : 'layout-ad-kit',
     data.textFont || 'Latin',
   )
-  for (const name of ['safe', 'car', 'grid']) container.classList.toggle(`show-${name}`, guides[name])
+  // The row's Show or Hide (from its guide option) wins; a blank one follows the toolbar button.
+  for (const [name, field] of [['safe', 'safeZoneGuide'], ['car', 'carPositionalGuide'], ['grid', 'gridGuide'], ['spacer', 'spacerGuide']]) {
+    const own = String(data[field] ?? '').trim().toLowerCase()
+    container.classList.toggle(`show-${name}`, own === 'show' || (own !== 'hide' && Boolean(guides[name])))
+  }
 
   for (const img of doc.querySelectorAll('img[id]')) {
     const fallback = config[img.id]?.type === 'image' ? config[img.id].value : ''
@@ -117,7 +125,7 @@ export function buildAd(template, data, imageUrl, guides) {
     const url =
       img.id === 'imgBackground'
         ? imageUrl
-        : template.urls.get(resolvePath('', value)) ?? [...template.urls].find(([p]) => fileKey(p) === fileKey(value))?.[1]
+        : findImage(value, uploads)?.url ?? templateImage(template, value)
     if (url) img.setAttribute('src', url)
     else if (img.id === 'imgBackground') img.removeAttribute('src')
     if (img.id.startsWith('imgSticker') && (!url || /noimage/i.test(value))) img.style.display = 'none'
@@ -127,6 +135,10 @@ export function buildAd(template, data, imageUrl, guides) {
   }
   for (const [id, color, shadow, className] of [
     ['copyHeading', data.colorHeading, data.shadowHeading, 'shadow-heading'],
+    ['offerTextHeadline', data.colorOfferHeadline, data.shadowOfferHeadline, 'shadow-offer-headline'],
+    ['offerText01', data.colorOffer01, data.shadowOffer01, 'shadow-offer01'],
+    ['offerText02', data.colorOffer02, data.shadowOffer02, 'shadow-offer02'],
+    ['offerTextTerms', data.colorOfferTerms, data.shadowOfferTerms, 'shadow-offer-terms'],
     ['copyLegal', data.colorLegal, data.shadowLegal, 'shadow-legal'],
   ]) {
     const element = doc.getElementById(id)
@@ -142,7 +154,12 @@ export function buildAd(template, data, imageUrl, guides) {
       doc.getElementById(id)?.style.setProperty('display', 'none')
     }
   }
-  const css = [...Object.values(config).filter((f) => f?.type === 'css').map((f) => f.value), data.css_version]
+  const css = [
+    ...Object.values(config).filter((f) => f?.type === 'css').map((f) => f.value),
+    data.css_brand,
+    data.css_version,
+    data.css_guide,
+  ]
   const style = doc.createElement('style')
   style.textContent = css.filter(Boolean).join('\n')
   doc.head.append(style)

@@ -1,15 +1,16 @@
 import { useState } from 'react'
 
 // One sheet cell. Click (or Enter) to type; Enter or leaving saves, Escape cancels.
-// With `options` (a template array field) it is a dropdown instead.
-export default function Cell({ value, label, changed, wide, hue, options, onSave }) {
+// With `options` (a template array field) it is a dropdown instead. `picture` is the image the
+// value is matched to.
+export default function Cell({ value, label, changed, wide, hue, options, onSave, picture, column, selected }) {
   const [draft, setDraft] = useState(null)
   const editing = draft !== null
-  const className = [changed && 'changed', wide && 'wide', onSave && 'editable', editing && 'editing', hue !== undefined && 'named'].filter(Boolean).join(' ')
+  const className = [selected && 'selected', changed && 'changed', wide && 'wide', onSave && 'editable', editing && 'editing', hue !== undefined && 'named'].filter(Boolean).join(' ')
 
   if (options && onSave) {
     return (
-      <td className={['choice', changed && 'changed'].filter(Boolean).join(' ')}>
+      <td data-column={column} className={['choice', selected && 'selected', changed && 'changed'].filter(Boolean).join(' ')}>
         <select aria-label={label} value={value} onChange={(e) => onSave(e.target.value)}>
           {/* A value the template doesn't list stays selectable, so nothing is changed by showing it. */}
           {[...new Set(['', ...options, value])].map((option) => (
@@ -27,7 +28,7 @@ export default function Cell({ value, label, changed, wide, hue, options, onSave
   const start = () => onSave && !editing && setDraft(value)
 
   return (
-    <td className={className || undefined} style={hue === undefined ? undefined : { '--hue': hue }} title={editing ? undefined : value} tabIndex={onSave && !editing ? 0 : undefined}
+    <td data-column={column} className={className || undefined} style={hue === undefined ? undefined : { '--hue': hue }} title={editing ? undefined : value} tabIndex={onSave && !editing ? 0 : undefined}
       onClick={start} onKeyDown={(e) => e.key === 'Enter' && !editing && (e.preventDefault(), start())}>
       {editing ? (
         <textarea
@@ -45,6 +46,11 @@ export default function Cell({ value, label, changed, wide, hue, options, onSave
             }
           }}
         />
+      ) : picture ? (
+        <div className="image-cell">
+          <img src={picture} alt="" />
+          <span>{value}</span>
+        </div>
       ) : (
         <div>{value}</div>
       )}

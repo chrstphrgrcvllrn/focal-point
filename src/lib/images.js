@@ -1,4 +1,6 @@
-export async function readImage(file) {
+// `anySize` lets through what has no pixel size of its own, such as an SVG logo.
+export async function readImage(file, anySize) {
+  if (anySize && file.type === 'image/svg+xml') return { width: 0, height: 0 }
   const bitmap = await createImageBitmap(file)
   const { width, height } = bitmap
   bitmap.close()

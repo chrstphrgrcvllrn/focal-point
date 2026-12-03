@@ -3,7 +3,7 @@ import { buildAd } from '../lib/template.js'
 import { toCss } from '../lib/position.js'
 
 // The template at its real pixel size, scaled down to the card. Built only when near the screen.
-export default function AdFrame({ template, data, platform, imageUrl, guides, size, position, css }) {
+export default function AdFrame({ template, data, platform, imageUrl, guides, uploads, size, position, css }) {
   const holder = useRef(null)
   const frame = useRef(null)
   const [near, setNear] = useState(false)
@@ -23,8 +23,8 @@ export default function AdFrame({ template, data, platform, imageUrl, guides, si
   }, [])
 
   const html = useMemo(
-    () => (near ? buildAd(template, { ...data, ad_platform: platform }, imageUrl, guides) : undefined),
-    [near, template, data, platform, imageUrl, guides],
+    () => (near ? buildAd(template, { ...data, ad_platform: platform }, imageUrl, guides, uploads) : undefined),
+    [near, template, data, platform, imageUrl, guides, uploads],
   )
 
   // Moving the image edits the live document, so the template isn't rebuilt on every step.

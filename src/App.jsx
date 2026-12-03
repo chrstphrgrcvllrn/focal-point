@@ -17,6 +17,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Card from './components/Card.jsx'
+import Combination from './components/Combination.jsx'
 import EditDialog from './components/EditDialog.jsx'
 import FeedTable from './components/FeedTable.jsx'
 import SheetTable from './components/SheetTable.jsx'
@@ -25,29 +26,34 @@ import Toast from './components/Toast.jsx'
 // import GradientDrawer from './components/GradientDrawer.jsx'
 import HelpDialog from './components/HelpDialog.jsx'
 import MarkDialog from './components/MarkDialog.jsx'
-import HideNoImage from './components/HideNoImage.jsx'
+import StageMenu from './components/StageMenu.jsx'
+import { activeStages, onStage, stageGroups } from './lib/stages.js'
 import RouteChoice from './components/RouteChoice.jsx'
 import Menu from './components/Menu.jsx'
 import MissingFile from './components/MissingFile.jsx'
 import Pickers from './components/Pickers.jsx'
 import ProposalDialog from './components/ProposalDialog.jsx'
 import SizeDialog from './components/SizeDialog.jsx'
+import SizeMenu from './components/SizeMenu.jsx'
 import Summary from './components/Summary.jsx'
 import { SIZES } from './data/presets.js'
-import { IMAGE_MODES } from './lib/sizeImage.js'
+import { cellPicture, missingAssets } from './lib/assets.js'
 import { ROUTES } from './lib/routes.js'
 import { useImages } from './hooks/useImages.js'
 import { useSavedState } from './hooks/useSavedState.js'
 import { useTemplate } from './hooks/useTemplate.js'
 import { feedCards, sizeCards, withPosition } from './lib/cards.js'
+import { comboTabs, combineRows, pickedOptions } from './lib/combine.js'
 import { editRows, feedFields, setCell, templateFields } from './lib/content.js'
 import { applyEdits, listSheets, loadFeedFile, parseFeed, updatedFeed } from './lib/feed.js'
 import { applyView } from './lib/tableView.js'
+import { addTabRow, deleteTabRow, editTabCell, editedSheets, isEdited, otherTabs, rowsOf, undoTabRows } from './lib/tabEdits.js'
 import { undoMessage } from './lib/undoMessage.js'
 import { groupName, previewOrder } from './lib/previewSort.js'
 import { arrangeRows, insertRow, originalList, removeRow, setAddedCell } from './lib/rows.js'
 import { positionFor } from './lib/focal.js'
-import { imageElements, isNoImage, usesNoImage } from './lib/noimage.js'
+import { isNoImage, usesNoImage } from './lib/noimage.js'
+import { atOwnSize, onPlatform } from './lib/platforms.js'
 // GRADIENT-OFF
 // import { parseCss, redden } from './lib/gradient.js'
 import { findImage } from './lib/template.js'
@@ -112,12 +118,24 @@ export default function App() {
   // The workbook's tabs, for the Feed table. Only the one parsed above can be edited.
   const sheets = useMemo(() => (feed ? listSheets(state.feed) : []), [feed, state.feed])
   const otherSheet = sheets.find((sheet) => sheet.name === view.tableSheet && sheet.name !== feed.sheet.name)
+  // The other tabs' rows, edited like the ad version's.
+  const others = useMemo(() => (feed ? otherTabs(sheets, feed.sheet?.name, state.tabEdits) : []), [feed, sheets, state.tabEdits])
+  const otherTab = others.find((tab) => tab.name === otherSheet?.name)
 
-  // "feed" shows the CSV rows; the other sets show every image on preset sizes.
-  const set = view.set === 'feed' && !feed ? 'template' : view.set
+  // What each preview can take from the other tabs, as edited. The ad version tab and its
+  // download keep their own rows.
+  const tabs = useMemo(() => (feed ? comboTabs(editedSheets(sheets, others), feed.sheet?.name) : []), [feed, sheets, others])
+  const previewRows = useMemo(
+    () => (feed ? combineRows(editRows(feed, state.content), tabs, state.combination) : []),
+    [feed, state.content, tabs, state.combination],
+  )
+
+  // With a feed the previews are its rows; without one, every image on the sizes in the list.
+  const set = feed ? 'feed' : 'sizes'
   const perSize = set !== 'feed' && view.imageMode === 'each'
-  const presets = SIZES.filter((size) => size.set === (set === 'feed' ? 'template' : set))
-  const cards = set === 'feed' ? feedCards(state, images, editRows(feed, state.content), presets) : sizeCards(state, images, presets)
+  // A feed's rows go by the usual sizes; without one, every size in the list can be ticked.
+  const presets = set === 'feed' ? SIZES.filter((size) => size.set === 'template') : SIZES
+  const cards = set === 'feed' ? feedCards(state, images, previewRows, presets) : sizeCards(state, images, presets)
   // Proposals are compared with the current position in a pop-up until approved.
   const waiting = cards
     .filter((card) => proposal[card.key])
@@ -156,23 +174,86 @@ export default function App() {
   const only = imageFilter && ticked.length === 1 ? ticked[0] : null
   // Only a feed has Version Names; without one, an older or unusable choice falls back to image.
   const sortBy = ['size', 'image'].includes(view.sortBy) ? view.sortBy : set === 'feed' ? 'name' : 'image'
-  // Banners using noimage.png in the ticked image elements can be hidden.
-  const elements = set === 'feed' ? imageElements(feed) : []
-  const hideIn = view.hideNoImageIn ?? []
-  const blanked = (data) => Boolean(data) && usesNoImage(data, hideIn)
+  // A row named for one platform is left out at another platform's size unless asked for.
+  const otherRows = picked.filter((card) => !atOwnSize(card)).length
+  const sizeCounts = {}
+  for (const card of cards) {
+    if (view.withOthers || atOwnSize(card)) sizeCounts[card.size.id] = (sizeCounts[card.size.id] ?? 0) + 1
+  }
+  // Feed previews can be narrowed to funnel stages, read from their Version Names.
+  const stageList = set === 'feed' ? stageGroups(cards.map((card) => card.data.name)) : []
+  const stages = activeStages(view.stages ?? [], stageList)
   const shown = picked
+    .filter((card) => onStage(card.data?.name, stages))
     .filter((card) => !hidden.includes(card.versionId ?? ''))
-    .filter((card) => !blanked(card.data))
+    .filter((card) => view.withOthers || atOwnSize(card))
     .sort(previewOrder(sortBy))
   // One image is a single group, so its sizes sit side by side instead of one per heading.
   // Likewise one image per size, where each size has a single card.
   const together = only?.name ?? (perSize && sortBy === 'size' ? 'One image per size' : undefined)
   const groups = Map.groupBy(shown, (card) => together ?? groupName(card, sortBy))
 
+  const combining = set === 'feed' && tabs.length > 0
+  const picksOf = (card) => pickedOptions(tabs, state.combination?.[card.key])
+  // One tab's option for the previews with these keys.
+  const pick = (keys, tab, option) =>
+    setState((s) => ({
+      ...s,
+      combination: { ...s.combination, ...Object.fromEntries(keys.map((key) => [key, { ...s.combination?.[key], [tab]: option }])) },
+    }))
+  const pickAll = (tab, option) => {
+    const values = new Set(shown.map((card) => picksOf(card)[tab]))
+    if (values.size > 1 && !window.confirm(`Replace the different ${tab} choices on ${shown.length} previews?`)) return
+    pick(shown.map((card) => card.key), tab, option)
+  }
+
+  // Every uploaded picture a template field can name: logo, car, stickers and backgrounds.
+  const uploads = useMemo(
+    () => [...(state.assets ?? []), ...versions]
+      .filter((item) => images[item.imageId])
+      .map((item) => ({ name: item.name, url: images[item.imageId].url })),
+    [state.assets, versions, images],
+  )
+  const assets = (state.assets ?? []).filter((item) => images[item.imageId])
+  const wanted = feed ? missingAssets(previewRows.map((row) => row.data), uploads, template) : []
+
+  // Keeps an image that isn't a background. One with the same name is replaced.
+  const addAsset = async (file, as) => {
+    setMessage('')
+    try {
+      const record = await add(file, true)
+      const name = as ?? record.name
+      const old = assets.find((item) => item.name === name)
+      if (old) remove(old.imageId)
+      setState((s) => ({ ...s, assets: [...(s.assets ?? []).filter((item) => item.name !== name), { id: crypto.randomUUID(), imageId: record.id, name }] }))
+      return true
+    } catch {
+      setMessage(`Could not open ${file.name}. Use a JPG, PNG, WebP, AVIF or SVG image.`)
+      return false
+    }
+  }
+  const removeAsset = (item) => {
+    if (!window.confirm(`Remove ${item.name}?`)) return
+    remove(item.imageId)
+    setState((s) => ({ ...s, assets: s.assets.filter((a) => a.id !== item.id) }))
+  }
+  const addMissingAsset = (file, name) => {
+    const same = findImage(name, [{ name: file.name }])
+    if (!same && !window.confirm(`The feed asks for ${name}.\n\nUse ${file.name} for it?`)) return
+    addAsset(file, name)
+  }
+  const pictureOf = (keys, value) => cellPicture(keys, value, uploads, template)
+
   // `as` stands the file in for an image the feed names differently. `ask` opens the size choice.
   const addImages = async (files, as, ask = true) => {
     setMessage('')
     for (const file of files) {
+      // A file the rows name as a logo, car or sticker is kept as that, not as a background.
+      const named = (name) => findImage(name, [{ name: file.name }])
+      if (!as && wanted.some(named) && !missing.some(named)) {
+        await addAsset(file)
+        continue
+      }
       try {
         const record = await add(file)
         const version = { id: crypto.randomUUID(), imageId: record.id, name: as ?? record.name }
@@ -225,6 +306,11 @@ export default function App() {
     setMessage(`Applied ${waiting.length} positions.`)
   }
 
+  const approveOne = (card) => {
+    save([[card, card.after]])
+    setProposal((p) => without(p, card.key))
+  }
+
   // While a card is proposed, adjustments change the proposal, not the saved position.
   const move = (card, position) => {
     if (card.proposed) {
@@ -268,9 +354,11 @@ export default function App() {
       const { rows, sheet } = parseFeed(next)
       const rowKeys = new Set(feed?.rows.map((row) => row.key))
       const count = new Set([...Object.keys(state.feedMoved), ...Object.keys(state.content).filter((k) => rowKeys.has(k))]).size
-      if ((count || state.rowList) && !window.confirm(`Replace the feed and discard your ${[count && `${count} edited rows`, state.rowList && 'added or deleted rows'].filter(Boolean).join(' and ')}?`)) return
+      const changedTabs = others.filter(isEdited).map((tab) => tab.name)
+      const losing = [count && `${count} edited rows`, state.rowList && 'added or deleted rows', changedTabs.length && `changes in ${changedTabs.join(', ')}`].filter(Boolean)
+      if (losing.length && !window.confirm(`Replace the feed and discard your ${losing.join(' and ')}?`)) return
       setProposal({})
-      setState((s) => ({ ...s, feed: next, rowList: null, rowHistory: [], feedMoved: {}, content: {}, view: { ...s.view, set: 'feed', tab: 'previews', tableSort: null, tableFilters: {}, tableSheet: '', sheetViews: {} } }))
+      setState((s) => ({ ...s, feed: next, rowList: null, rowHistory: [], feedMoved: {}, content: {}, combination: {}, tabEdits: {}, view: { ...s.view, tab: 'previews', tableSort: null, tableFilters: {}, tableSheet: '', sheetViews: {} } }))
       setMessage(`Loaded ${rows.length} rows from ${file.name}${sheet ? ` (sheet "${sheet.name}")` : ''}.`)
     } catch (error) {
       setMessage(`${file.name}: ${error.message}`)
@@ -279,7 +367,7 @@ export default function App() {
 
   const downloadFeed = () => {
     try {
-      const { name, blob } = updatedFeed(state.feed, feed, state.feedMoved, rowShades, state.content)
+      const { name, blob } = updatedFeed(state.feed, feed, state.feedMoved, rowShades, state.content, others.filter(isEdited))
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -366,8 +454,11 @@ export default function App() {
     const { body } = applyView([{ cells: table[index], index }], shownColumns, title, null, view.tableFilters)
     setSpot(null)
     setJump(key)
-    const blank = usesNoImage(editRows(feed, state.content).find((row) => row.key === key).data, view.hideNoImageRowsIn ?? [])
-    setView({ tab: 'table', tableSheet: '', ...(body.length ? {} : { tableFilters: {} }), ...(blank ? { hideNoImageRowsIn: [] } : {}) })
+    const target = editRows(feed, state.content).find((row) => row.key === key)
+    const blank = usesNoImage(target.data, view.hideNoImageRowsIn ?? [])
+    const picks = view.tablePlatforms ?? []
+    const offPlatform = picks.length > 0 && !onPlatform({ data: target.data, size: target }, picks)
+    setView({ tab: 'table', tableSheet: '', ...(body.length ? {} : { tableFilters: {} }), ...(blank ? { hideNoImageRowsIn: [] } : {}), ...(offPlatform ? { tablePlatforms: [] } : {}), ...(onStage(target.data.name, view.tableStages ?? []) ? {} : { tableStages: [] }) })
   }
 
   // The other way round: opens Previews at a table row's banner, showing it if it was filtered out.
@@ -380,13 +471,48 @@ export default function App() {
     setSpot(key)
     setView({
       tab: 'previews',
-      set: 'feed',
       ...(ticked ? {} : { chosenSizes: [...view.chosenSizes, size] }),
-      ...(usesNoImage(row.data, view.hideNoImageIn ?? []) ? { hideNoImageIn: [] } : {}),
+      ...(atOwnSize({ data: row.data, size: row }) ? {} : { withOthers: true }),
+      ...(onStage(row.data.name, view.stages ?? []) ? {} : { stages: [] }),
       ...(hiddenByImage ? { hiddenImages: hidden.filter((id) => id !== (image?.id ?? '')) } : {}),
     })
     if (!ticked) notify({ text: `Ticked ${size} under Sizes so this preview shows.`, ms: 4000 })
   }
+
+  // Saves one other tab's edits. `change` may throw if it would leave no row with a size.
+  const changeTab = (tab, change) => {
+    let next
+    try {
+      next = change(tab)
+    } catch {
+      setMessage(`The ${tab.name} tab needs at least one row with a size.`)
+      return
+    }
+    const { content, rowList, rowHistory } = next
+    setState((s) => ({ ...s, tabEdits: { ...s.tabEdits, [tab.name]: { content, rowList, rowHistory } } }))
+  }
+  const addToTab = (tab, index, copy) => {
+    const id = crypto.randomUUID()
+    changeTab(tab, (t) => addTabRow(t, index, copy, id))
+    return `added:${id}`
+  }
+  const undoTabEdit = (tab, key) => {
+    const { index, n } = tab.feed.rows.find((row) => row.key === key)
+    const edited = applyEdits(tab.feed, {}, {}, tab.content).table
+    changeTab(tab, (t) => ({ ...t, content: without(t.content, key) }))
+    notify({ text: undoMessage(n, edited[tab.feed.header], edited[index], tab.feed.table[index]), ms: 6000 })
+  }
+  // The eye beside an option's row: the first preview of that size using the option.
+  const viewOption = (tab, key) => {
+    const row = rowsOf(tab).find((r) => r.key === key)
+    const user = previewRows.find((r) => r.width === row.width && r.height === row.height
+      && pickedOptions(tabs, state.combination?.[r.key])[tab.name] === row.data.name)
+    if (user) viewInPreviews(user.key)
+    else notify({ text: `No ${row.width}x${row.height} preview uses ${tab.name} “${row.data.name ?? ''}” yet. Choose it on a preview first.`, ms: 5000 })
+  }
+  const tabView = (name) => view.sheetViews[name] ?? {}
+  const setTabView = (name, change) =>
+    setView({ sheetViews: { ...view.sheetViews, [name]: { ...view.sheetViews[name], ...change } } })
 
   const editCard = cards.find((card) => card.key === editing)
   const editRow = editCard?.data && feed.rows.find((row) => row.key === editing)
@@ -412,6 +538,8 @@ export default function App() {
     }
     setState((s) => ({ ...s, ...more, rowList: next, rowHistory: [...s.rowHistory, s.rowList].slice(-20) }))
   }
+  const pasted = (edits) => notify({ text: `Pasted into ${edits.length} ${edits.length === 1 ? 'cell' : 'cells'}.` })
+
   // `index` is a table line; the new row goes under it. A copy takes what that line says now.
   const addRow = (index, copy) => {
     const at = index - base.header - 1
@@ -490,6 +618,7 @@ export default function App() {
     onCopyCss: (css) => copyText(css, 'CSS copied to clipboard.'),
     template,
     guides: view.guides,
+    uploads,
     mark: state.marks[card.versionId],
     showMark: view.showMark,
     onChange: (position) => move(card, position),
@@ -507,11 +636,25 @@ export default function App() {
           onToggle={() => setView({
             hiddenImages: hidden.includes(version.id) ? hidden.filter((id) => id !== version.id) : [...hidden, version.id],
           })}
+          onOnly={() => setView({ hiddenImages: imageChoices.filter((c) => c.id !== version.id).map((c) => c.id) })}
           onMark={() => setMarking(version.id)}
           onRemove={() => removeVersion(version)} onMessage={setMessage} onCopy={copyText} />
       ))}
       {missing.map((name) => (
         <MissingFile key={name} name={name} onFile={(file) => addMissing(file, name)} />
+      ))}
+      {(assets.length > 0 || wanted.length > 0) && <li className="files-heading">Logo, car and stickers</li>}
+      {assets.map((item) => (
+        <li key={item.id} className="asset">
+          <img src={images[item.imageId].url} alt="" />
+          <span className="file-name" title={item.name}>{item.name}</span>
+          <button type="button" aria-label={`Remove ${item.name}`} title="Remove" onClick={() => removeAsset(item)}>
+            <TrashIcon className="icon small" />
+          </button>
+        </li>
+      ))}
+      {wanted.map((name) => (
+        <MissingFile key={name} name={name} onFile={(file) => addMissingAsset(file, name)} />
       ))}
     </ul>
   )
@@ -575,54 +718,6 @@ export default function App() {
         )}
         {!showTable && (
           <>
-            <Menu align="left" label={<>Sizes: {!pickedCount ? 'none' : pickedCount === sizes.length ? 'All' : `${pickedCount} of ${sizes.length}`}</>}>
-              <label className="field">
-                Images:
-                <select value={view.imageMode} disabled={set === 'feed'} title={set === 'feed' ? 'Feed rows keep their own image' : undefined}
-                  onChange={(e) => { setProposal({}); setView({ imageMode: e.target.value, route: '' }) }}>
-                  {!view.imageMode && <option value="">Choose…</option>}
-                  {IMAGE_MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                From:
-                <select value={set} onChange={(e) => { setProposal({}); setView({ set: e.target.value }) }}>
-                  {feed && <option value="feed">Feed rows</option>}
-                  <option value="template">Template sizes</option>
-                  <option value="social">Social sizes</option>
-                </select>
-              </label>
-              <fieldset>
-                <legend>Show these sizes</legend>
-                <div className="select-all">
-                  <button type="button" onClick={(e) => { e.stopPropagation(); tickSizes(sizes.map((size) => size.id), true) }}>All</button>
-                  <button type="button" onClick={(e) => { e.stopPropagation(); tickSizes(sizes.map((size) => size.id), false) }}>None</button>
-                </div>
-                {sizes.map((size) => check(chosen.has(size.id), (on) => tickSizes([size.id], on), size.label))}
-                {!sizes.length && <p className="menu-note">Add images first.</p>}
-              </fieldset>
-            </Menu>
-            <Menu align="left" label={<>
-              Files: {!listed.length ? 'none' : !imageFilter ? 'All' : !shownFiles ? 'none' : `${shownFiles} of ${listed.length}`}
-              {missing.length > 0 && <span className="missing-count">{missing.length} missing</span>}
-            </>}>
-              <div className="files-menu">
-                {imageChoices.length > 0 && (
-                  <label className="check all-images">
-                    <input type="checkbox" checked={!imageFilter}
-                      ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
-                      onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
-                    Select all
-                  </label>
-                )}
-                {!listed.length && !missing.length && <p className="menu-note">No images yet.</p>}
-                {files}
-              </div>
-            </Menu>
-            {elements.length > 0 && (
-              <HideNoImage chosen={hideIn} onChange={(names) => setView({ hideNoImageIn: names })}
-                options={elements.map(({ name }) => ({ name, count: picked.filter((card) => card.data && usesNoImage(card.data, [name])).length }))} />
-            )}
             <div className="sort-by">
               <span aria-hidden="true">Sort by:</span>
               <div className="zoom" role="group" aria-label="Sort by">
@@ -690,7 +785,7 @@ export default function App() {
             </>
           )}
           {showTable && (
-            <button type="button" className="pill primary" disabled={!feedEdits && !state.rowList} onClick={downloadFeed}>
+            <button type="button" className="pill primary" disabled={!feedEdits && !state.rowList && !others.some(isEdited)} onClick={downloadFeed}>
               <ArrowDownTrayIcon className="icon" />Download updated {state.feed.xlsx ? 'XLSX' : 'CSV'}
             </button>
           )}
@@ -717,6 +812,32 @@ export default function App() {
         {feed ? <>{state.feed.name} <span className="row-count">({feed.rows.length} rows)</span></> : 'none'}
         {stillNeeded.length > 0 && <span className="still-needed"> · Still to add for your route: {stillNeeded.join(', ')}</span>}
       </p>
+      {/* What is shown: under the line saying what is loaded. */}
+      {!showTable && (
+        <div className="filters">
+          <SizeMenu sizes={sizes} chosen={chosen} onTick={tickSizes} counts={sizeCounts} others={otherRows}
+            withOthers={view.withOthers} onWithOthers={set === 'feed' ? (withOthers) => setView({ withOthers }) : undefined} />
+          <StageMenu groups={stageList} chosen={stages} onChange={(next) => setView({ stages: next })} />
+          <Menu align="left" label={<>
+            Images: {!listed.length ? 'none' : !imageFilter ? 'All' : !shownFiles ? 'none' : `${shownFiles} of ${listed.length}`}
+            {missing.length + wanted.length > 0 && <span className="missing-count">{missing.length + wanted.length} missing</span>}
+          </>}>
+            <div className="files-menu">
+              {imageChoices.length > 0 && (
+                <label className="check all-images">
+                  <input type="checkbox" checked={!imageFilter}
+                    ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
+                    onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
+                  Select all
+                </label>
+              )}
+              {!listed.length && !missing.length && !assets.length && !wanted.length && <p className="menu-note">No images yet.</p>}
+              {files}
+            </div>
+          </Menu>
+          {combining && <Combination tabs={tabs} picks={shown.map(picksOf)} onSetAll={pickAll} />}
+        </div>
+      )}
       {set === 'feed' && !template && <p className="edited">Add the template (folder or zip) to see rows with copy, logo and safe-zone guide.</p>}
       {unnamed.length > 0 && <p className="bad">No image named in row {unnamed.join(', ')}.</p>}
 
@@ -731,7 +852,35 @@ export default function App() {
         </div>
       )}
 
-      {showTable && otherSheet ? (
+      {showTable && otherTab ? (
+        // The same table as the ad version, over this tab's own rows, edits and view.
+        <FeedTable key={otherTab.name} tab={otherTab.name} feed={otherTab.feed} moved={{}} gradients={rowShades}
+          content={otherTab.content}
+          onEdit={(key, column, value) => changeTab(otherTab, (t) => editTabCell(t, key, column, value))}
+          config={template?.config ?? {}}
+          onAdd={(index, copy) => addToTab(otherTab, index, copy)}
+          onDelete={(index) => changeTab(otherTab, (t) => deleteTabRow(t, index))}
+          onUndoRows={() => changeTab(otherTab, undoTabRows)} undoCount={otherTab.rowHistory.length}
+          jump={null} onJumped={() => {}} onPreview={(key) => viewOption(otherTab, key)}
+          rowHeight={view.rowHeight}
+          widths={view.columnWidths} onWidths={(columnWidths) => setView({ columnWidths })}
+          frozen={view.frozenColumns} onFrozen={(frozenColumns) => setView({ frozenColumns })}
+          hidden={tabView(otherTab.name).hidden ?? []} onHidden={(hidden) => setTabView(otherTab.name, { hidden })}
+          sort={tabView(otherTab.name).sort ?? null} filters={tabView(otherTab.name).filters ?? {}}
+          onView={(next) => setTabView(otherTab.name, {
+            ...('tableSort' in next && { sort: next.tableSort }),
+            ...('tableFilters' in next && { filters: next.tableFilters }),
+            ...('hideNoImageRowsIn' in next && { hideNoImage: next.hideNoImageRowsIn }),
+          })}
+          onContent={(content) => changeTab(otherTab, (t) => ({ ...t, content }))}
+          hideNoImage={tabView(otherTab.name).hideNoImage ?? []} platforms={[]}
+          noImagePath={view.noImagePath ?? ''} onNoImagePath={(noImagePath) => setView({ noImagePath })}
+          onReset={(key) => undoTabEdit(otherTab, key)} pictureOf={pictureOf}
+          onPaste={(edits) => {
+            changeTab(otherTab, (t) => edits.reduce((next, e) => editTabCell(next, e.key, e.column, e.value), t))
+            pasted(edits)
+          }} />
+      ) : showTable && otherSheet ? (
         <SheetTable key={otherSheet.name} sheet={otherSheet}
           rowHeight={view.rowHeight} onRowHeight={(rowHeight) => setView({ rowHeight })}
           widths={view.columnWidths} onWidths={(columnWidths) => setView({ columnWidths })}
@@ -750,8 +899,14 @@ export default function App() {
           sort={view.tableSort} filters={view.tableFilters} onView={setView}
           onContent={(content) => setState((s) => ({ ...s, content }))}
           hideNoImage={view.hideNoImageRowsIn ?? []}
+          platforms={view.tablePlatforms ?? []}
+          stages={view.tableStages ?? []}
           noImagePath={view.noImagePath ?? ''} onNoImagePath={(noImagePath) => setView({ noImagePath })}
-          onReset={undoEdit} />
+          onReset={undoEdit} pictureOf={pictureOf}
+          onPaste={(edits) => {
+            for (const e of edits) editCell(e.key, e.column, e.value)
+            pasted(edits)
+          }} />
       ) : (
         <>
       {sizes.length > 0 && !pickedCount && (
@@ -761,7 +916,7 @@ export default function App() {
         </div>
       )}
       {pickedCount > 0 && picked.length > 0 && !shown.length && (
-        <p>{imageFilter ? 'No previews use the ticked images.' : 'Every preview uses noimage.png and is hidden.'}</p>
+        <p>{imageFilter ? 'No previews use the ticked images.' : 'No previews for the ticked stages and sizes. Sizes also has “Include rows at another platform’s size”.'}</p>
       )}
       {shown.length > 0 && (
         <p className="total">
@@ -780,6 +935,9 @@ export default function App() {
                 found={card.key === spot}
                 onEdit={card.data || template ? () => setEditing(card.key) : undefined}
                 choices={listed}
+                combo={combining ? { tabs, picks: picksOf(card) } : undefined}
+                onPick={(tab, option) => pick([card.key], tab, option)}
+                needs={card.data ? missingAssets([card.data], uploads, template) : undefined}
                 onChoose={perSize ? (versionId) => setSlots(card.size.id, card.slots.map((id, i) => (i === card.slot ? versionId : id))) : undefined}
                 onSlots={(slots) => setSlots(card.size.id, slots)}
                 /* GRADIENT-OFF: shading={card.key === shading} onGradient={() => { setRed(false); setShading(card.key) }} */ />
@@ -831,9 +989,6 @@ export default function App() {
       <SizeDialog
         sizes={sizes}
         chosen={view.chosenSizes}
-        set={set}
-        hasFeed={Boolean(feed)}
-        onSet={(next) => { setProposal({}); setView({ set: next }) }}
         onDone={(ids) => { setView({ chosenSizes: ids }); setChoosing(false) }}
         onClose={() => setChoosing(false)}
       />
@@ -854,7 +1009,7 @@ export default function App() {
     )}
     {/* Outside the wrapper so "After only" doesn't hide the current position. */}
     {waiting.length > 0 && (
-      <ProposalDialog cards={waiting} cardProps={cardProps} onApprove={approve} onDiscard={() => setProposal({})} />
+      <ProposalDialog cards={waiting} cardProps={cardProps} onApprove={approve} onApproveOne={approveOne} onDiscard={() => setProposal({})} />
     )}
     </div>
   )

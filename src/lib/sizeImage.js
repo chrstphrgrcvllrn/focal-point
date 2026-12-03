@@ -1,10 +1,5 @@
 // "One image per size": which image a size uses when there is no feed.
 
-export const IMAGE_MODES = [
-  ['all', 'One image for all sizes', 'Every image you add is shown on every size, to see whether it is enough.'],
-  ['each', 'One image per size', 'Choose the image for each size (or name files by size). A size can be added again for another image.'],
-]
-
 // Whether a file name states these dimensions, e.g. "car_1440x1800.jpg".
 export const namesSize = (name, { width, height }) =>
   new RegExp(`(?<!\\d)${width}\\s*[x×]\\s*${height}(?!\\d)`, 'i').test(name)

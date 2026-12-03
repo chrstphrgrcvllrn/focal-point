@@ -8,13 +8,13 @@ const initial = () => ({
   content: {}, // card or row key -> edited fields
   marks: {}, // versionId -> car box or point, as fractions of the image
   refs: [], // positions loaded from a reference file
-  sizeImages: {}, // size id -> versionIds picked for it ('' = not chosen yet), with one image per size
+  sizeImages: {}, combination: {}, tabEdits: {}, assets: [], // size id -> versionIds picked for it ('' = not chosen yet), with one image per size
   moved: {}, // versionId -> sizeId -> position
   feed: null, // { name, text } of the uploaded CSV
   feedMoved: {}, // feed row key -> position
   rowList: null, // feed rows added or removed (see lib/rows.js)
   rowHistory: [], // earlier rowLists, for undo
-  view: { helpSeen: false, imageMode: '', route: '', started: false, zoom: 0, theme: '', focus: false, hideNoImageIn: [], noImagePath: '', hideNoImageRowsIn: [], hiddenImages: [], carArea: true, tab: 'previews', showMark: true, guides: { safe: true, car: false, grid: false }, set: 'template', afterOnly: true, sortBy: 'size', showCss: true, chosenSizes: [], hiddenColumns: [], tableSort: null, tableFilters: {}, tableSheet: '', sheetViews: {}, rowHeight: '', columnWidths: {}, frozenColumns: [], step: 10 },
+  view: { helpSeen: false, imageMode: '', route: '', started: false, zoom: 0, theme: '', focus: false, withOthers: false, tablePlatforms: [], stages: [], tableStages: [], noImagePath: '', hideNoImageRowsIn: [], hiddenImages: [], carArea: true, tab: 'previews', showMark: true, guides: { safe: true, car: false, grid: false }, afterOnly: true, sortBy: 'size', showCss: true, chosenSizes: [], hiddenColumns: [], tableSort: null, tableFilters: {}, tableSheet: '', sheetViews: {}, rowHeight: '', columnWidths: {}, frozenColumns: [], step: 10 },
 })
 
 export function useSavedState(onError) {

@@ -92,3 +92,13 @@ export function templateFields(edits, config) {
     return { id: name, name, label: name, original, value: edits?.[name] ?? original, ...control(name, config) }
   })
 }
+
+// The template's reportingLabel filled in for one banner: {width}, {height} and the row's naming_
+// cells. A blank one takes the template's default, so what is still to fill shows as {…}.
+export function reportingLabel(config, data, size) {
+  const pattern = typeof config.reportingLabel === 'string' ? config.reportingLabel : ''
+  return pattern.replace(/\{(\w+)\}/g, (whole, name) => {
+    if (name === 'width' || name === 'height') return size[name]
+    return data[name] || config[name]?.value || whole
+  })
+}

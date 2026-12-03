@@ -10,7 +10,7 @@ const STEPS = [
 const FAQ = [
   [
     'If I adjust an image, does it show in the feed?',
-    'Yes, when Sizes is on Feed rows. See it in Feed table, then use Download updated to get the new file. Your original file is not changed. Adjustments on template or social sizes do not go into the feed.',
+    'Yes, with a feed loaded. See it in Feed table, then use Download updated to get the new file. Your original file is not changed. Adjustments made before a feed was loaded do not go into it.',
   ],
   [
     'If I refresh by accident, do I lose my work?',

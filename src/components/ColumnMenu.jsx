@@ -2,7 +2,7 @@ import { ArrowDownIcon, ArrowUpIcon, FunnelIcon, LockClosedIcon } from '@heroico
 import { useId, useRef, useState } from 'react'
 import { isFiltering } from '../lib/tableView.js'
 
-// Sort and filter for one column. A popover, so the table's scroll box doesn't clip it.
+// Sort and filter by value for one column; "Contains" is ColumnSearch, above the heading. A popover, so the table's scroll box doesn't clip it.
 export default function ColumnMenu({ title, values, dir, filter = {}, onSort, onFilter, frozen, onFreeze }) {
   const id = useId()
   const button = useRef(null)
@@ -45,8 +45,6 @@ export default function ColumnMenu({ title, values, dir, filter = {}, onSort, on
                 <LockClosedIcon className="icon small" />{frozen ? 'Unfreeze column' : 'Freeze column'}
               </button>
             </div>
-            <input type="search" aria-label={`${title} contains`} placeholder="Contains…" value={filter.text ?? ''}
-              onChange={(e) => onFilter({ ...filter, text: e.target.value })} />
             <label className="check column-all">
               <input type="checkbox" checked={!unticked} onChange={() => onFilter({ ...filter, excluded: unticked ? [] : values })}
                 ref={(box) => { if (box) box.indeterminate = unticked > 0 && unticked < values.length }} />

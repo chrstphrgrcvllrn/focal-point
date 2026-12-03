@@ -3,10 +3,17 @@ import { ArrowUturnLeftIcon, DocumentDuplicateIcon, EyeIcon, PlusIcon, TrashIcon
 import { useEffect, useRef, useState } from 'react'
 import Cell from './Cell.jsx'
 import ColumnMenu from './ColumnMenu.jsx'
+import ColumnSearch from './ColumnSearch.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { useFrozenColumns } from '../hooks/useFrozenColumns.js'
 import { useColumnWidths } from '../hooks/useColumnWidths.jsx'
+import { useCellSelection } from '../hooks/useCellSelection.js'
 import HideNoImage from './HideNoImage.jsx'
+import PlatformMenu from './PlatformMenu.jsx'
+import StageMenu from './StageMenu.jsx'
+import { activeStages, onStage, stageGroups } from '../lib/stages.js'
+import { editRows } from '../lib/content.js'
+import { PLATFORMS, onPlatform, platformKeys } from '../lib/platforms.js'
 import Menu from './Menu.jsx'
 import NoImageDialog from './NoImageDialog.jsx'
 import RowHeight from './RowHeight.jsx'
@@ -15,7 +22,7 @@ import { applyView, columnValues, letters } from '../lib/tableView.js'
 
 const NAME_HUES = [215, 140, 285, 350, 180, 255, 320, 100]
 
-export default function FeedTable({ feed, moved, gradients, content, config, hidden, onHidden, sort, filters, onView, onEdit, onReset, onAdd, onDelete, onUndoRows, undoCount, rowHeight, widths, onWidths, frozen, onFrozen, jump, onJumped, onPreview, onContent, noImagePath, onNoImagePath, hideNoImage }) {
+export default function FeedTable({ feed, moved, gradients, content, config, hidden, onHidden, sort, filters, onView, onEdit, onReset, onAdd, onDelete, onUndoRows, undoCount, rowHeight, widths, onWidths, frozen, onFrozen, jump, onJumped, onPreview, onContent, noImagePath, onNoImagePath, hideNoImage, platforms, tab, pictureOf, onPaste, stages = [] }) {
   const elements = imageElements(feed)
   const [asking, setAsking] = useState(false) // the noimage.png pop-up
   const unused = unusedRows(feed, content)
@@ -23,6 +30,8 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
   const [editedOnly, setEditedOnly] = useState(false)
   const [fresh, setFresh] = useState(null) // key of the row just added, to scroll to
   const wrap = useRef(null)
+  // `tab` names one of the workbook's other tabs, whose rows are options rather than creatives.
+  const noun = tab ? 'row' : 'creative'
   const [found] = useState(jump) // the row a preview asked for stays marked while the table is open
   useEffect(() => {
     if (!found) return
@@ -72,16 +81,42 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
   const all = table.map((cells, index) => ({ cells, index })).slice(feed.header + 1)
   // Rows using noimage.png can be hidden from the table; the download keeps them.
   const uses = (row, name) => keys.has(row.index) && isNoImage(row.cells[elements.find((e) => e.name === name)?.column] ?? '')
+  // Banner rows by sheet line, for the Platform choice. Lines without a size have no platform.
+  const banners = new Map(editRows(feed, content).map((row) => [row.index, { data: row.data, size: row }]))
+  const platformCounts = Object.fromEntries(Object.keys(PLATFORMS).flatMap(platformKeys)
+    .map((key) => [key, [...banners.values()].filter((banner) => onPlatform(banner, [key])).length]))
+  // Stages are read from the ad rows' Version Names.
+  const groups = tab ? [] : stageGroups([...banners.values()].map((banner) => banner.data.name))
+  const staged = activeStages(stages, groups)
   const listed = all
+    .filter((row) => !staged.length || (banners.has(row.index) && onStage(banners.get(row.index).data.name, staged)))
+    .filter((row) => !platforms.length || (banners.has(row.index) && onPlatform(banners.get(row.index), platforms)))
     .filter((row) => !editedOnly || changed.has(row.index) || added.has(row.index))
     .filter((row) => !hideNoImage.some((name) => uses(row, name)))
   const shown = applyView(listed, visible, title, sort, filters)
   const { body } = shown
+  // As on Previews: rows with a size are the creatives.
+  const creatives = body.filter((row) => banners.has(row.index)).length
+
+  const tbody = useRef(null)
+  const selection = useCellSelection({
+    body: tbody,
+    rows: body.map((row) => row.index),
+    columns: visible,
+    valueAt: (line, i) => table[line][i] ?? '',
+    // Lines without a size can't be edited, and unchanged cells are left alone.
+    onPaste: (cells) => {
+      const edits = cells
+        .filter(({ line, column, value }) => keys.has(line) && value !== (table[line][column] ?? ''))
+        .map(({ line, column, value }) => ({ key: keys.get(line), column, value }))
+      if (edits.length) onPaste(edits)
+    },
+  })
 
   // A blank row would be hidden by a filter, so those are cleared first.
   const addBlank = (index) => {
     setEditedOnly(false)
-    onView({ tableSort: null, tableFilters: {} })
+    onView({ tableSort: null, tableFilters: {}, tablePlatforms: [], tableStages: [] })
     setFresh(onAdd(index, false))
   }
 
@@ -118,6 +153,8 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
             <NoSymbolIcon className="icon small" />Set {NO_IMAGE}…
           </button>
         )}
+        <StageMenu groups={groups} chosen={staged} onChange={(next) => onView({ tableStages: next })} />
+        {!tab && <PlatformMenu chosen={platforms} counts={platformCounts} onChange={(next) => onView({ tablePlatforms: next })} />}
         {elements.length > 0 && (
           <HideNoImage chosen={hideNoImage} onChange={(names) => onView({ hideNoImageRowsIn: names })}
             options={elements.map(({ name }) => ({ name, count: all.filter((row) => uses(row, name)).length }))} />
@@ -143,9 +180,17 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
             Clear sort &amp; filters · {body.length} shown
           </button>
         )}
-        <span className="table-hint">Click a cell to edit it. Enter saves, Escape cancels.</span>
+        <span className="table-hint">
+          {selection.count > 0
+            ? `${selection.count} ${selection.count === 1 ? 'cell' : 'cells'} highlighted. Paste to fill, Escape to clear.`
+            : 'Click a cell to edit it. Enter saves, Escape cancels. Shift + click to highlight cells.'}
+        </span>
       </div>
-      {feed.focalColumn < 0 && (
+      <p className="total">
+        <strong>{creatives}</strong>
+        {creatives < banners.size ? ` of ${banners.size} ${noun}s shown` : banners.size === 1 ? ` ${noun}` : ` ${noun}s`}
+      </p>
+      {!tab && feed.focalColumn < 0 && (
         <p className="bad">This sheet has no focalPoint column, so edited positions cannot be written into it.</p>
       )}
       {/* GRADIENT-OFF
@@ -154,16 +199,18 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
       )}
       */}
       {[...added.values()].some((key) => !feed.rows.some((row) => row.key === key)) && (
-        <p className="edited">Type a size such as 1440x1440 in the new row’s Template column to see its preview.</p>
+        <p className="edited">Type a size such as 1440x1440 in the new row’s Template column {tab ? 'for previews to use it' : 'to see its preview'}.</p>
       )}
       <style>{columnWidths.css + frozenCss}</style>
-      <div ref={wrap} data-cols={columnWidths.id} className={`table-wrap ${rowHeight}`} tabIndex={0} role="region" aria-label="Updated feed">
+      <div ref={wrap} data-cols={columnWidths.id} className={`table-wrap ${rowHeight}`} tabIndex={0} role="region" aria-label={tab ? `${tab} tab` : 'Updated feed'}>
         <table>
           <thead>
             <tr>
               <th scope="col">Row</th>
               {visible.map((i) => (
                 <th key={i} scope="col" className={wide(i) ? 'wide' : undefined}>
+                  <ColumnSearch title={title(i)} filter={filters[title(i)]}
+                    onFilter={(filter) => onView({ tableFilters: { ...filters, [title(i)]: filter } })} />
                   <small>{letters(i)}</small>
                   <span className="column-head">
                     <span className="column-title">{table[feed.header][i]}</span>
@@ -183,11 +230,11 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={tbody} {...selection.handlers}>
             {body.map(({ cells, index }) => {
               const key = undo.get(index)
               return (
-                <tr key={added.get(index) ?? index} data-key={keys.get(index)}
+                <tr key={added.get(index) ?? index} data-key={keys.get(index)} data-line={index}
                   className={[added.has(index) && 'added', found && keys.get(index) === found && 'found'].filter(Boolean).join(' ') || undefined}>
                   <th scope="row">
                     <span className="row-number">{index + 1}</span>
@@ -199,7 +246,7 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
                     )}
                     <span className="row-tools">
                       {/* Only rows with a size have a preview; others keep the gap so icons line up. */}
-                      <button type="button" aria-label={`View row ${index + 1} in previews`} title="View in previews"
+                      <button type="button" aria-label={`View row ${index + 1} in previews`} title={tab ? 'View a preview that uses this' : 'View in previews'}
                         disabled={!feed.rows.some((row) => row.index === index)}
                         onClick={() => onPreview(keys.get(index))}>
                         <EyeIcon className="icon small" />
@@ -217,6 +264,8 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
                   {visible.map((i) => (
                     <Cell
                       key={i}
+                      column={i}
+                      selected={selection.isSelected(index, i)}
                       value={cells[i] ?? ''}
                       label={`Row ${index + 1}, ${table[feed.header][i]}`}
                       changed={changedCells.has(`${index}:${i}`)}
@@ -225,6 +274,7 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
                       options={choices[i]}
                       // Only rows with a size are banners; other lines of the sheet stay as they are.
                       onSave={keys.has(index) ? (value) => onEdit(keys.get(index), i, value) : undefined}
+                      picture={pictureOf(feed.keys[i], (cells[i] ?? '').trim())}
                     />
                   ))}
                 </tr>
@@ -247,7 +297,7 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
           }}
         />
       )}
-      {!body.length && <p>{shown.filtered ? 'No rows match these filters.' : editedOnly ? 'No rows edited yet.' : 'Every row uses noimage.png and is hidden.'}</p>}
+      {!body.length && <p>{shown.filtered ? 'No rows match these filters.' : editedOnly ? 'No rows edited yet.' : 'No rows to show. Check Stage, Platform and Hide.'}</p>}
     </section>
   )
 }

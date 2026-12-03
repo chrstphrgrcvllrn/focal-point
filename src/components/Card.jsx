@@ -1,4 +1,5 @@
 import {
+  CheckIcon,
   ArrowUturnLeftIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -14,18 +15,19 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import AdFrame from './AdFrame.jsx'
+import { CardCombination } from './Combination.jsx'
 import CssCode from './CssCode.jsx'
 import Picture from './Picture.jsx'
 import Stage from './Stage.jsx'
 import { describe, needsExtension } from '../lib/extension.js'
-import { editedElements } from '../lib/content.js'
+import { editedElements, reportingLabel } from '../lib/content.js'
 import { markStyle } from '../lib/focal.js'
 import { isNoImage } from '../lib/noimage.js'
 // GRADIENT-OFF
 // import { hasGradient, previewCss } from '../lib/gradient.js'
 import { clampScale, toCss } from '../lib/position.js'
 
-export default function Card({ card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found, headings, focalColumn, choices, onChoose, onSlots }) {
+export default function Card({ onApprove, card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found, headings, focalColumn, choices, onChoose, onSlots, combo, onPick, uploads, needs }) {
   const { image, box, size, title, row, before, after, edited, extension, data, content: fields, proposed } = card
   const label = `${title} ${size.label}`
   // The ad_platform that picks this banner's safe zone: the row's, else the size's.
@@ -33,6 +35,9 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
   const from = data?.ad_platform ? 'from this row’s ad_platform' : 'this size’s default'
 
   const changed = editedElements(card, headings, focalColumn, after && toCss(after))
+
+  // As Hoxton will name this banner; it takes the template's pattern and the row's naming cells.
+  const reporting = template && data ? reportingLabel(template.config, data, size) : ''
 
   const preview = (position) =>
     template ? (
@@ -42,6 +47,7 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
         platform={adPlatform}
         imageUrl={image?.url}
         guides={guides}
+        uploads={uploads}
         size={size}
         position={position}
         // GRADIENT-OFF: css={shade ? previewCss(shade) : ''}
@@ -60,6 +66,7 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
       <span className="safe-name" title={`ad_platform ${from}`}>
         {' • '}Safe zone: <span>{adPlatform}</span>
       </span>
+      {reporting && <div className="reporting">Reporting label: <span>{reporting}</span></div>}
     </>
   )
 
@@ -108,6 +115,12 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
     )
   }
 
+  const combination = () =>
+    combo && <CardCombination tabs={combo.tabs} picks={combo.picks} label={label} onPick={onPick} />
+
+  // Logo, car or sticker files this row names that haven't been added, said as for the background.
+  const needed = () => needs?.map((name) => <div key={name} className="bad">Add image: {name}</div>)
+
   const feedButton = () => (
     <button type="button" onClick={onViewInFeed} aria-label={`View ${label} in feed`}>
       <TableCellsIcon className="icon small" />View in feed
@@ -132,12 +145,14 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
               {onViewInFeed && feedButton()}
             </div>
           )}
+          {combination()}
         </figure>
         <div className="info">
           {heading}
           {isNoImage(card.name)
             ? <div className="no-image">{card.name}: no background on purpose</div>
             : !onChoose && <div className="bad">{card.name ? `Add image: ${card.name}` : 'This row names no image'}</div>}
+          {needed()}
           {editedList()}
         </div>
       </div>
@@ -166,26 +181,6 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
           )}
         </Stage>
         {chooser()}
-        {(onMark || onEdit || onViewInFeed /* GRADIENT-OFF: || onGradient */) && (
-          <div className="actions">
-            {onEdit && editButton()}
-            {onViewInFeed && feedButton()}
-            {/* GRADIENT-OFF
-            {onGradient && (
-              <button type="button" onClick={onGradient} aria-label={`Gradient for ${label}`}
-                className={hasGradient(shade) ? 'on' : undefined}>
-                <SwatchIcon className="icon small" />Gradient
-              </button>
-            )}
-            */}
-            {onMark && (
-              <button type="button" onClick={onMark} aria-label={`${mark ? 'Change' : 'Mark'} car box or point for ${label}`}
-                title={mark ? 'Change car box / point' : 'Mark car box / point'}>
-                <ViewfinderCircleIcon className="icon small" />
-              </button>
-            )}
-          </div>
-        )}
         {/* Everything that moves or scales the image, boxed so it reads as one control. */}
         <fieldset className="adjust">
           <legend>Adjust image</legend>
@@ -210,10 +205,37 @@ export default function Card({ card, shade, step, showCss, template, guides, mar
             onChange={(e) => onChange({ ...after, scale: clampScale(Math.exp(Number(e.target.value))) })}
           />
         </fieldset>
+        {(onApprove || onMark || onEdit || onViewInFeed /* GRADIENT-OFF: || onGradient */) && (
+          <div className="actions">
+            {onApprove && (
+              <button type="button" onClick={onApprove} aria-label={`Approve ${label}`}>
+                <CheckIcon className="icon small" />Approve
+              </button>
+            )}
+            {onEdit && editButton()}
+            {onViewInFeed && feedButton()}
+            {/* GRADIENT-OFF
+            {onGradient && (
+              <button type="button" onClick={onGradient} aria-label={`Gradient for ${label}`}
+                className={hasGradient(shade) ? 'on' : undefined}>
+                <SwatchIcon className="icon small" />Gradient
+              </button>
+            )}
+            */}
+            {onMark && (
+              <button type="button" onClick={onMark} aria-label={`${mark ? 'Change' : 'Mark'} car box or point for ${label}`}
+                title={mark ? 'Change car box / point' : 'Mark car box / point'}>
+                <ViewfinderCircleIcon className="icon small" />
+              </button>
+            )}
+          </div>
+        )}
+        {combination()}
       </figure>
       <div className="info">
         {heading}
         {proposed && <span className="edited"> proposed, not applied</span>}
+        {needed()}
         {editedList()}
         {/* Nothing is said when the image is enough; the red wash marks the ones that aren't. */}
         {needsExtension(extension) && (
