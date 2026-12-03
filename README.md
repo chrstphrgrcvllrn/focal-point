@@ -76,6 +76,13 @@ files: load the template and sizes there, not on localhost.
 **Copy feed prompt**, offered only here, is the longer job: fill the main page's Feed table from a
 matrix, do the image work above, then check every row on the main page and repeat until right.
 
+## Progress page
+
+`…/focal-point/progress` is a fixed checklist of the prompt steps, with the same numbers. The agent
+presses **Now**, **Waiting for me**, **Done** or **Skipped**; the box at the top names the current
+step. It reads nothing from the other pages, so it shows only what was marked, and it is saved in
+the browser that marked it. Open tabs update at once.
+
 ## Check headlines, Check legal
 
 With a template and feed, these read the photo behind each row's headline (`copyHeading`) or legal

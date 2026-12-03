@@ -162,6 +162,7 @@ export default function CroppingPage() {
         <header className="cropping-head">
           <h1>Cropping</h1>
           <a href={home}><ArrowLeftIcon className="icon small" />Main page</a>
+          <a href={`${home}progress`}>Progress</a>
         </header>
         <p className="status loaded">
           <strong>Template:</strong> {template ? template.name : 'none (choose it on the main page, then refresh here)'}

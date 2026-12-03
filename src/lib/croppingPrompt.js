@@ -1,5 +1,6 @@
 // The job on the /cropping page, written for an AI agent. Button names must match the page.
 const PAGE = 'https://chrstphrgrcvllrn.github.io/focal-point/cropping'
+const PROGRESS = 'https://chrstphrgrcvllrn.github.io/focal-point/progress'
 
 export const croppingPrompt = `You are preparing images with enough cropping room for every ad size.
 
@@ -31,6 +32,13 @@ Output/
 - Save each file in its folder first, then upload that same file to the page.
 - Output/delivery/ holds only the current file of each design. Before replacing one, move the
   old one to Output/_archive/ and add the date to its name.
+
+Progress page: ${PROGRESS}
+Keep it open in its own tab so I can see where you are. Its parts and step numbers match this
+prompt. Before you start a step, press "Now" on it; press "Done" or "Skipped" when you leave it.
+When you need an answer from me, press "Waiting for me". For this image job use the two "Part 2"
+lists: type the design under "Design", and press "Reset Part 2 for the next design" before you
+start another one. Never press "Reset the whole checklist".
 
 Upload after every change
 - Every time you change the image, even a small fix or a redo, export it as JPG (the page cannot

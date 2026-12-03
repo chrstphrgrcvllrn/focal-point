@@ -20,6 +20,9 @@ everything". If you cannot add a file, stop and ask me to. Never write over my f
 the "Output" folder (see Part 2), with _v2, _v3 for each new copy. If something is missing or
 unclear, ask me. Do not guess or make up copy, names or paths.
 
+Mark every step of all three parts on the progress page (see "Progress page" in Part 2), from
+the first step of Part 1.
+
 PART 1: rows, sizes and contents
 
 1. On the main page choose "Each feed row as a creative". Add the template ("Folder" or "Zip

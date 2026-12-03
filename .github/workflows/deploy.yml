@@ -28,7 +28,7 @@ jobs:
       - run: npm test
       - run: npm run build
       # /cropping is its own page with no router, so Pages needs a file there.
-      - run: mkdir -p dist/cropping && cp dist/index.html dist/cropping/index.html
+      - run: mkdir -p dist/cropping dist/progress && cp dist/index.html dist/cropping/index.html && cp dist/index.html dist/progress/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
