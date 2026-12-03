@@ -28,7 +28,7 @@ import { isNoImage } from '../lib/noimage.js'
 import { clampScale, toCss } from '../lib/position.js'
 
 export default function Card({ onApprove, card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found, headings, focalColumn, choices, onChoose, onSlots, combo, onPick, uploads, needs }) {
-  const { image, box, size, title, row, before, after, edited, extension, data, content: fields, proposed } = card
+  const { image, box, size, title, row, after, edited, extension, data, proposed } = card
   const label = `${title} ${size.label}`
   // The ad_platform that picks this banner's safe zone: the row's, else the size's.
   const adPlatform = data?.ad_platform || size.platform || 'Default'
@@ -39,13 +39,14 @@ export default function Card({ onApprove, card, shade, step, showCss, template, 
   // As Hoxton will name this banner; it takes the template's pattern and the row's naming cells.
   const reporting = template && data ? reportingLabel(template.config, data, size) : ''
 
-  const preview = (position) =>
+  // `source` is the card whose values and image are drawn: this one, or its uploaded self.
+  const preview = (position, source = card) =>
     template ? (
       <AdFrame
         template={template}
-        data={data ?? fields}
-        platform={adPlatform}
-        imageUrl={image?.url}
+        data={source.data ?? source.content}
+        platform={source.data?.ad_platform || size.platform || 'Default'}
+        imageUrl={source.image?.url}
         guides={guides}
         uploads={uploads}
         size={size}
@@ -53,8 +54,12 @@ export default function Card({ onApprove, card, shade, step, showCss, template, 
         // GRADIENT-OFF: css={shade ? previewCss(shade) : ''}
       />
     ) : (
-      image && <Picture image={image} box={box} size={size} position={position} />
+      source.image && <Picture image={source.image} box={source.box} size={size} position={position} />
     )
+
+  // Before is the banner as uploaded: no edited cells, tab values or position. Without a feed there
+  // are only the field edits to leave out. A proposal is compared with the current banner instead.
+  const earlier = proposed ? card : (card.uploaded ?? (data ? card : { ...card, content: undefined }))
 
   const heading = (
     <>
@@ -167,7 +172,7 @@ export default function Card({ onApprove, card, shade, step, showCss, template, 
       className={['row', found && 'found', proposed && 'proposed', shading && 'shading', needsExtension(extension) && 'short'].filter(Boolean).join(' ')}>
       <figure className="before">
         <figcaption>{proposed ? 'Current' : 'Before'}</figcaption>
-        <Stage size={size} position={before} shade={template ? undefined : shade}>{preview(before)}</Stage>
+        <Stage size={size} position={earlier.before} shade={template ? undefined : shade}>{preview(earlier.before, earlier)}</Stage>
       </figure>
       <figure>
         <figcaption>{proposed ? 'Proposed' : 'After'}</figcaption>

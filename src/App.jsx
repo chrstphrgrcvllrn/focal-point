@@ -44,7 +44,7 @@ import { ROUTES } from './lib/routes.js'
 import { useImages } from './hooks/useImages.js'
 import { useSavedState } from './hooks/useSavedState.js'
 import { useTemplate } from './hooks/useTemplate.js'
-import { feedCards, sizeCards, withPosition } from './lib/cards.js'
+import { feedCards, sizeCards, withPosition, withUploaded } from './lib/cards.js'
 import { comboTabs, combineRows, pickedOptions } from './lib/combine.js'
 import { editRows, feedFields, setCell, templateFields } from './lib/content.js'
 import { applyEdits, listSheets, loadFeedFile, parseFeed, updatedFeed } from './lib/feed.js'
@@ -132,13 +132,20 @@ export default function App() {
     () => (feed ? combineRows(editRows(feed, state.content), tabs, state.combination) : []),
     [feed, state.content, tabs, state.combination],
   )
+  // The same rows and tabs as uploaded, for each preview's Before. Combination picks still apply.
+  const uploadedRows = useMemo(
+    () => (base ? combineRows(base.rows, comboTabs(sheets, base.sheet?.name), state.combination) : []),
+    [base, sheets, state.combination],
+  )
 
   // With a feed the previews are its rows; without one, every image on the sizes in the list.
   const set = feed ? 'feed' : 'sizes'
   const perSize = set !== 'feed' && view.imageMode === 'each'
   // A feed's rows go by the usual sizes; without one, every size in the list can be ticked.
   const presets = set === 'feed' ? SIZES.filter((size) => size.set === 'template') : SIZES
-  const cards = set === 'feed' ? feedCards(state, images, previewRows, presets) : sizeCards(state, images, presets)
+  const cards = set === 'feed'
+    ? withUploaded(feedCards(state, images, previewRows, presets), state, images, uploadedRows, presets)
+    : sizeCards(state, images, presets)
   // Proposals are compared with the current position in a pop-up until approved.
   const waiting = cards
     .filter((card) => proposal[card.key])

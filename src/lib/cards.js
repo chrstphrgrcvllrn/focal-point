@@ -90,3 +90,11 @@ export const feedCards = (state, images, rows, presets) =>
     const moved = state.feedMoved[row.key]
     return withPosition({ ...card, image, box, before, edited: Boolean(moved) }, moved ?? before)
   })
+
+// Each card with `uploaded`: the same banner as the file has it, for Before. `rows` are the
+// unedited rows. A row added since the upload has none.
+export function withUploaded(cards, state, images, rows, presets) {
+  const asLoaded = feedCards({ ...state, content: {}, feedMoved: {} }, images, rows, presets)
+  const byKey = new Map(asLoaded.map((card) => [card.key, card]))
+  return cards.map((card) => ({ ...card, uploaded: byKey.get(card.key) }))
+}

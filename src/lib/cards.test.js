@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SIZES } from '../data/presets.js'
-import { feedCards, sizeCards } from './cards.js'
+import { feedCards, sizeCards, withUploaded } from './cards.js'
 
 const presets = SIZES.filter((size) => size.set === 'template')
 const row = (ad_platform) => ({ key: ad_platform, n: 1, width: 1440, height: 2560, set: 'A', data: { ad_platform } })
@@ -35,4 +35,22 @@ it('shows each image on every size, or one card per size with one image per size
   expect(shows('1440x1800')).toEqual(['a'])
   expect(shows('1440x2560')).toEqual([undefined])
   expect(new Set(each.map((card) => card.key)).size).toBe(each.length)
+})
+
+it('keeps the uploaded values and position for Before', () => {
+  const images = { 1: { width: 4000, height: 4000 } }
+  const versions = [{ id: 'a', imageId: 1, name: 'car.jpg' }]
+  const focalPoint = '#imgBackground { transform: translate(-1000px, -900px) rotate(0deg) scale(0.5); }'
+  const loaded = { ...row('TikTok'), data: { imgBackground: 'car.jpg', focalPoint, css_version: '' } }
+  const edited = { ...loaded, data: { ...loaded.data, css_version: '.a{}' } }
+  const moved = { x: -1100, y: -900, r: 0, scale: 0.6 }
+  const saved = { versions, content: {}, view: {}, feedMoved: { [loaded.key]: moved } }
+  const [card, added] = withUploaded(
+    feedCards(saved, images, [edited, { ...edited, key: 'added:1' }], presets), saved, images, [loaded], presets)
+
+  expect(card.after).toEqual(moved)
+  expect(card.data.css_version).toBe('.a{}')
+  expect(card.uploaded.data.css_version).toBe('')
+  expect(card.uploaded.before).toEqual({ x: -1000, y: -900, r: 0, scale: 0.5 })
+  expect(added.uploaded).toBeUndefined()
 })

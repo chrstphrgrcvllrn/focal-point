@@ -5,6 +5,7 @@ import { PARTS } from '../data/progressSteps.js'
 import { current, empty, KEY, loadProgress, setMark, STATUSES, withoutParts } from '../lib/progress.js'
 import { loadState } from '../lib/storage.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
+import WorkingBadge, { DotGlobe } from './WorkingBadge.jsx'
 
 const DESIGN_PARTS = ['build', 'sizes']
 const time = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -63,7 +64,7 @@ export default function ProgressPage() {
         <div className={`progress-now ${at ? at[1].status : ''}`} role="status">
           {part ? (
             <>
-              <strong>{at[1].status === 'waiting' ? 'Waiting for you' : 'Now'}</strong>
+              {at[1].status === 'waiting' ? <strong>Waiting for you</strong> : <WorkingBadge>Agent working...</WorkingBadge>}
               <span>{part.title}, step {number}: {part.steps[number - 1]}</span>
               <small>since {time(at[1].at)}{state.design && DESIGN_PARTS.includes(partId) ? ` · ${state.design}` : ''}</small>
             </>
@@ -94,14 +95,19 @@ export default function ProgressPage() {
                 const marked = state.marks[id]
                 return (
                   <li key={id} className={marked?.status} aria-current={at?.[0] === id ? 'step' : undefined}>
-                    <b>{marked?.status === 'done' ? <CheckIcon className="icon small" aria-label={`Step ${i + 1}`} /> : i + 1}</b>
+                    <b>
+                      {marked?.status === 'done' ? <CheckIcon className="icon small" aria-label={`Step ${i + 1}`} />
+                        : marked?.status === 'now' ? <DotGlobe /> : i + 1}
+                    </b>
                     <span>{text}</span>
                     <small>{marked ? time(marked.at) : ''}</small>
                     <div role="group" aria-label={`${p.title}, step ${i + 1}`}>
                       {STATUSES.map(([status, label]) => (
                         <button key={status} type="button" aria-pressed={marked?.status === status}
+                          className={status === 'now' && marked?.status === 'now' ? 'working' : undefined}
                           onClick={() => mark(id, status)}>
-                          {label}
+                          {status === 'now' && marked?.status === 'now'
+                            ? <><DotGlobe /><span className="working-text">{label}</span></> : label}
                         </button>
                       ))}
                     </div>

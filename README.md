@@ -23,7 +23,9 @@ npm run build
    pixels, with an AI prompt and a padded PNG to outpaint.
 5. Copy a size’s CSS with the icon in the corner of its code block.
 
-Before is the loaded position; Reset returns to it.
+Before is the loaded position; Reset returns to it. With a feed, Before shows the whole banner as the
+file was uploaded: position, copy, shadows, CSS and tab values, without your edits. Your Combination
+picks still apply.
 
 ## Gradient (turned off)
 
@@ -80,7 +82,7 @@ matrix, do the image work above, then check every row on the main page and repea
 
 `…/focal-point/progress` is a fixed checklist of the prompt steps, with the same numbers. The agent
 presses **Now**, **Waiting for me**, **Done** or **Skipped**; the box at the top names the current
-step. It reads nothing from the other pages, so it shows only what was marked, and it is saved in
+step; while one is marked **Now**, a turning dot globe shows it is in progress. It reads nothing from the other pages, so it shows only what was marked, and it is saved in
 the browser that marked it. Open tabs update at once.
 
 ## Check headlines, Check legal
@@ -99,7 +101,7 @@ CSS gradients over the photo are not counted.
 2. **Feed**: CSV or XLSX, one preview per row. A workbook's `ad version` sheet is used. Needs a size column (`Template` or `width x height`).
 3. **Add images**: matched to `imgBackground` (or `IMAGE LINK`) by file name.
 
-A row's `focalPoint` is its Before. **Download updated CSV/XLSX** rewrites `focalPoint` for edited rows only. The **Feed table** tab shows that result, with changed cells highlighted.
+A row's uploaded `focalPoint` is its Before. **Download updated CSV/XLSX** rewrites `focalPoint` for edited rows only. The **Feed table** tab shows that result, with changed cells highlighted.
 
 An edited preview lists what changed (**Image position (focalPoint)**, saying where it is written, and each
 edited field); hover a name for its
