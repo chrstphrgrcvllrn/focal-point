@@ -54,7 +54,7 @@ export const SIZES = [
   // Carousel cards: Meta asks for at least 1080 wide, against 1440 for a single image.
   social('1080x1080', 'Meta Carousel 1:1', 1080, 1080, undefined, META),
   social('1080x1350', 'Meta Carousel 4:5', 1080, 1350, undefined, META),
-  template('LinkedIn 1.91:1', 1200, 628, margins(236, 43, 87, 76)),
+  template('LinkedIn 1.91:1', 1200, 628, margins(236, 76, 87, 76)),
   template('LinkedIn 1:1', 1200, 1200, margins(467, 87, 133, 88)),
   template('LinkedIn 4:5', 1200, 1600, margins(343, 80, 158, 82)),
   template('Pinterest 2:3', 1000, 1500, margins(605, 78, 278, 82)),

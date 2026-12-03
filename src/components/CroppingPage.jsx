@@ -6,12 +6,14 @@ import { useImages } from '../hooks/useImages.js'
 import { useTemplate } from '../hooks/useTemplate.js'
 import { sizeCards, withPosition } from '../lib/cards.js'
 import { croppingPrompt } from '../lib/croppingPrompt.js'
+import { feedPrompt } from '../lib/feedPrompt.js'
 import { addStep, finalStep, nameStep, removeLatestStep, stepsOf } from '../lib/croppingSteps.js'
 import { combine, describe, extendedSize, needsExtension } from '../lib/extension.js'
 import { positionFor } from '../lib/focal.js'
 import { croppingImages, loadCropping, loadState, saveCropping } from '../lib/storage.js'
 import BeforeAfter from './BeforeAfter.jsx'
 import Card from './Card.jsx'
+import CroppingTable from './CroppingTable.jsx'
 import MarkDialog from './MarkDialog.jsx'
 import ProposalDialog from './ProposalDialog.jsx'
 import SizeMenu from './SizeMenu.jsx'
@@ -19,7 +21,7 @@ import Toast from './Toast.jsx'
 
 // Its own page: images and positions are kept apart from the main page's. Only the template and the
 // ticked sizes are read from there, and nothing is written back.
-const initial = { versions: [], moved: {}, marks: {}, sizes: null, tab: 'sizes', proposal: {} }
+const initial = { versions: [], moved: {}, marks: {}, sizes: null, tab: 'sizes', proposal: {}, paths: '' }
 
 const without = (object, key) => {
   const { [key]: _, ...rest } = object
@@ -180,6 +182,9 @@ export default function CroppingPage() {
           <button type="button" className="pill" onClick={() => copy(croppingPrompt, 'Cropping prompt copied.')}>
             <ClipboardDocumentIcon className="icon small" />Copy prompt
           </button>
+          <button type="button" className="pill" onClick={() => copy(feedPrompt, 'Feed prompt copied.')}>
+            <ClipboardDocumentIcon className="icon small" />Copy feed prompt
+          </button>
           <button type="button" className="pill cropping-clear" disabled={!state.versions.length} onClick={clearAll}>
             <TrashIcon className="icon small" />Clear
           </button>
@@ -188,9 +193,13 @@ export default function CroppingPage() {
           <summary>Read the prompt for the AI agent</summary>
           <pre>{croppingPrompt}</pre>
         </details>
+        <details className="cropping">
+          <summary>Read the feed prompt: matrix to checked rows</summary>
+          <pre>{feedPrompt}</pre>
+        </details>
         {message && <p className="status" role="status">{message}</p>}
         <nav className="tabs">
-          {[['sizes', 'Sizes'], ['compare', 'Before and after']].map(([id, text]) => (
+          {[['sizes', 'Sizes'], ['compare', 'Before and after'], ['table', 'Table']].map(([id, text]) => (
             <button key={id} type="button" aria-pressed={state.tab === id} onClick={() => setState((s) => ({ ...s, tab: id }))}>
               {text}
             </button>
@@ -199,7 +208,12 @@ export default function CroppingPage() {
         {!versions.length && <p>Add an image to see it on your sizes.</p>}
         {state.tab === 'sizes' && versions.length > 0 && !presets.length && <p>No sizes selected. Tick them under Sizes.</p>}
 
-        {versions.map((version) => {
+        {state.tab === 'table' && (
+          <CroppingTable cards={cards} designs={finals}
+            paths={state.paths} onPaths={(paths) => setState((s) => ({ ...s, paths }))}
+            onCopy={(css) => copy(css, 'CSS copied to clipboard.')} />
+        )}
+        {state.tab !== 'table' && versions.map((version) => {
           const list = cards.filter((card) => card.versionId === version.id)
           const final = finals.find((f) => f.id === version.id)
           const image = images[(final ?? version).imageId]

@@ -64,11 +64,27 @@ The **Sizes** tab only uses files named `final.jpg`,
 `final_v2.jpg` and so on, the highest number first; without one it shows no previews. A version of a different width or height starts its
 positions and car mark afresh.
 
+The **Table** tab lists name, dimension and CSS for every design and ticked size, with a copy button. Shift + click or drag highlights
+cells, as on the Feed table; Cmd+C copies them.
+
 Each image says whether it is enough or how many pixels it needs per side. **Copy prompt** gives an
 AI agent the whole job: combine PSD crops (export as JPG or PNG; the page can't open PSD), add the
-result, mark the car, and leave you to approve. The agent has to drive your own browser. The prompt
+result, mark the car, and approve the positions that pass its checks. The agent has to drive your own browser. The prompt
 sends the agent to `https://chrstphrgrcvllrn.github.io/focal-point/cropping`, which has its own saved
 files: load the template and sizes there, not on localhost.
+
+**Copy feed prompt**, offered only here, is the longer job: fill the main page's Feed table from a
+matrix, do the image work above, then check every row on the main page and repeat until right.
+
+## Check headlines, Check legal
+
+With a template and feed, these read the photo behind each row's headline (`copyHeading`) or legal
+text (`copyLegal`) and list the rows where a quarter or more of it falls short of the contrast
+minimum: 3:1 for the headline, 4.5:1 for the smaller legal text. Each listed row has its own **0**,
+**0.3** or **0.5** (or set all at once) and is shown as it is now and with that shadow. **Set
+shadowHeading** or **Set shadowLegal** writes only the rows given a value; the Feed table shows the
+change and the download includes it. Rows without an added image, or already shadowed, are skipped.
+CSS gradients over the photo are not counted.
 
 ## Template and CSV feed
 

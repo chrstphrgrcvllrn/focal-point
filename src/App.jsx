@@ -25,6 +25,7 @@ import Toast from './components/Toast.jsx'
 // GRADIENT-OFF
 // import GradientDrawer from './components/GradientDrawer.jsx'
 import HelpDialog from './components/HelpDialog.jsx'
+import ContrastDialog from './components/ContrastDialog.jsx'
 import MarkDialog from './components/MarkDialog.jsx'
 import StageMenu from './components/StageMenu.jsx'
 import { activeStages, onStage, stageGroups } from './lib/stages.js'
@@ -38,6 +39,7 @@ import SizeMenu from './components/SizeMenu.jsx'
 import Summary from './components/Summary.jsx'
 import { SIZES } from './data/presets.js'
 import { cellPicture, missingAssets } from './lib/assets.js'
+import { CHECKS } from './lib/contrast.js'
 import { ROUTES } from './lib/routes.js'
 import { useImages } from './hooks/useImages.js'
 import { useSavedState } from './hooks/useSavedState.js'
@@ -82,6 +84,7 @@ export default function App() {
   const [marking, setMarking] = useState(null) // versionId whose car is being marked
   const [editing, setEditing] = useState(null) // key of the banner whose content is open
   const [choosing, setChoosing] = useState(false) // the size pop-up
+  const [checking, setChecking] = useState('') // which contrast check is open (see CHECKS)
   const [helpOpen, setHelpOpen] = useState(false)
   // GRADIENT-OFF
   // const [shading, setShading] = useState(null) // key of the banner whose gradient drawer is open
@@ -803,6 +806,24 @@ export default function App() {
         />
       )}
 
+      {checking && feed && template && (
+        <ContrastDialog key={checking} check={CHECKS[checking]}
+          cards={cards.filter((card) => view.withOthers || atOwnSize(card))} template={template}
+          uploads={uploads} onClose={() => setChecking('')}
+          onView={(key) => { setChecking(''); viewInFeed(key) }}
+          onApply={(rows) => {
+            const { field } = CHECKS[checking]
+            const column = feed.table[feed.header].findIndex((name) => String(name ?? '').trim().toLowerCase() === field.toLowerCase())
+            setChecking('')
+            if (column < 0) {
+              setMessage(`This feed has no ${field} column, so nothing was changed.`)
+              return
+            }
+            for (const [key, shadow] of rows) editCell(key, column, shadow)
+            notify({ text: `Set ${field} on ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}.`, ms: 5000 })
+          }} />
+      )}
+
       {message && <p className="status" role="status">{message}</p>}
 
       {!starting && (
@@ -836,6 +857,10 @@ export default function App() {
             </div>
           </Menu>
           {combining && <Combination tabs={tabs} picks={shown.map(picksOf)} onSetAll={pickAll} />}
+          {set === 'feed' && template &&
+            Object.entries(CHECKS).map(([id, check]) => (
+              <button key={id} type="button" className="pill" onClick={() => setChecking(id)}>{check.title}</button>
+            ))}
         </div>
       )}
       {set === 'feed' && !template && <p className="edited">Add the template (folder or zip) to see rows with copy, logo and safe-zone guide.</p>}
