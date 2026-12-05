@@ -14,6 +14,7 @@ import {
   TableCellsIcon,
   ViewfinderCircleIcon,
   TrashIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline'
 import AdFrame from './AdFrame.jsx'
 import { CardCombination } from './Combination.jsx'
@@ -28,7 +29,7 @@ import { isNoImage } from '../lib/noimage.js'
 // import { hasGradient, previewCss } from '../lib/gradient.js'
 import { clampScale, toCss } from '../lib/position.js'
 
-export default function Card({ onApprove, card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onCopyText, onViewInFeed, found, headings, focalColumn, choices, onChoose, onSlots, combo, onPick, uploads, needs }) {
+export default function Card({ onApprove, card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onResetCell, onCopyCss, onCopyText, onViewInFeed, found, headings, focalColumn, choices, onChoose, onSlots, combo, onPick, uploads, needs }) {
   const { image, box, size, title, row, after, edited, extension, data, proposed } = card
   const label = `${title} ${size.label}`
   // The ad_platform that picks this banner's safe zone: the row's, else the size's.
@@ -90,8 +91,15 @@ export default function Card({ onApprove, card, shade, step, showCss, template, 
     !proposed && changed.length > 0 && (
       <fieldset className="edited-list">
         <legend>Changes you made on this:</legend>
-        {changed.map(({ name, value }) => (
-          <span key={name} className="edited-name" title={value === undefined ? name : `${name}: ${value || '(blank)'}`}>{name}</span>
+        {changed.map(({ id, name, value }) => (
+          <span key={id ?? 'position'} className="edited-name" title={value === undefined ? name : `${name}: ${value || '(blank)'}`}>
+            {name}
+            {/* The dragged position has no cell, so it resets as the Reset button does. */}
+            <button type="button" aria-label={`Reset ${name} for ${label}`} title={`Reset ${name}`}
+              onClick={() => (id === undefined ? onReset() : onResetCell(id))}>
+              <XMarkIcon className="icon" />
+            </button>
+          </span>
         ))}
       </fieldset>
     )

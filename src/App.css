@@ -609,6 +609,10 @@ input[type='checkbox'] { width: 20px; height: 20px; flex-shrink: 0; margin: 0 2p
 .edited-list { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; width: 0; min-width: 100%; box-sizing: border-box; margin: 6px 0 0; padding: 2px 8px 8px; border: 1px solid color-mix(in srgb, var(--todo) 55%, transparent); border-radius: 10px; }
 .edited-list legend { padding: 0 6px; color: var(--todo-text); font-size: 11px; font-weight: 700; }
 .edited-name { padding: 0 7px; border: 1px solid color-mix(in srgb, var(--todo) 55%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--todo) 10%, transparent); color: var(--text); font-size: 10px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.edited-name { display: inline-flex; align-items: center; gap: 2px; padding-right: 2px; }
+.edited-name button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 15px; min-width: 0; height: 15px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); box-shadow: none; cursor: pointer; }
+.edited-name button:hover { background: color-mix(in srgb, var(--todo) 35%, transparent); color: var(--text); }
+.edited-name .icon { width: 11px; height: 11px; }
 
 /* The image controls, held to the banner's width. */
 .adjust { width: 0; min-width: 100%; box-sizing: border-box; margin: 6px 0 0; padding: 0 6px 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }

@@ -702,6 +702,11 @@ export default function App() {
     showMark: view.showMark,
     onChange: (position) => move(card, position),
     onReset: () => reset(card),
+    // Drops one edited cell, so it goes back to what the files say.
+    onResetCell: (id) => setState((s) => {
+      const cells = without(s.content[card.key], id)
+      return { ...s, content: Object.keys(cells).length ? { ...s.content, [card.key]: cells } : without(s.content, card.key) }
+    }),
   })
 
   // One line per image, and one per image the feed still needs.

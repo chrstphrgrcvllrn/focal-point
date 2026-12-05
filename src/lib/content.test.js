@@ -44,14 +44,14 @@ describe('editedElements', () => {
     const card = { edited: true, data: {}, content: { 1: 'New', 2: 'typed', 4: '' } }
     expect(editedElements(card, headings, 2, 'css')).toEqual([
       { name: 'Image position (focalPoint)', value: 'css' },
-      { name: 'copyHeading', value: 'New' },
-      { name: 'Column 5', value: '' },
+      { id: '1', name: 'copyHeading', value: 'New' },
+      { id: '4', name: 'Column 5', value: '' },
     ])
   })
 
   it('treats a typed focalPoint as the position', () => {
     expect(editedElements({ data: {}, content: { 2: 'typed' } }, headings, 2))
-      .toEqual([{ name: 'Image position (focalPoint)', value: 'typed' }])
+      .toEqual([{ id: '2', name: 'Image position (focalPoint)', value: 'typed' }])
   })
 
   it('says when the sheet has no focalPoint column', () => {
@@ -62,7 +62,7 @@ describe('editedElements', () => {
   it('uses field names without a feed, and is empty when nothing changed', () => {
     expect(editedElements({ edited: true, content: { copyLegal: 'x' } }, undefined, undefined, 'css')).toEqual([
       { name: 'Image position (imgBackground CSS)', value: 'css' },
-      { name: 'copyLegal', value: 'x' },
+      { id: 'copyLegal', name: 'copyLegal', value: 'x' },
     ])
     expect(editedElements({ content: {} })).toEqual([])
   })
