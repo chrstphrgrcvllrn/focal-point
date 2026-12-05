@@ -10,6 +10,7 @@ const initial = () => ({
   refs: [], // positions loaded from a reference file
   sizeImages: {}, combination: {}, tabEdits: {}, assets: [], // size id -> versionIds picked for it ('' = not chosen yet), with one image per size
   moved: {}, // versionId -> sizeId -> position
+  customSizes: [], // sizes the user typed (see customSize in data/presets.js)
   feed: null, // { name, text } of the uploaded CSV
   global: null, // the optional global workbook, filling the feed's blanks (see lib/global.js)
   feedMoved: {}, // feed row key -> position

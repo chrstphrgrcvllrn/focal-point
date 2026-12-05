@@ -128,9 +128,9 @@ in IndexedDB.
   image per size with the template; (4) one image for all with the template; (5) template, feed and
   its images. The page stays until everything the route needs is added,
   ticking each card; then the top box and toolbar take over.
-- **Top box:** Add images, Template, Feed. Images can also be dropped there. Beside it are the
+- **Top box:** Add images, Template, Feed, Global. Images can also be dropped there. Each one that has something has an **×** that removes it after a warning. Beside the box are the
   help (**?**, which also opens on the first visit), light / dark button and **Clear everything**
-  (asks first) and **…** (Load positions, Remove global feed).
+  (asks first) and **…** (Load positions).
 - **Under the Template line:** **Sizes** (by platform; tick the ones you need), with a feed **Stage**,
   and **Images**.
 - **Toolbar:** Previews / Feed table on the left, then **Sort by**
@@ -252,7 +252,7 @@ name starts that way. It works together with Sizes (Previews) and Platform (Feed
 
 The feed always wins. Inherited values show in magenta, marked with a **global** badge, in the Feed table; typing
 in the cell overrides it. The download writes only your edits, so inherited cells stay blank and a
-later change to the global file still applies. **⋯ › Remove global feed** takes it off.
+later change to the global file still applies. The **×** on **Global** takes it off.
 
 ## Reporting label
 
@@ -271,3 +271,9 @@ preview only.
 
 In `src/data/presets.js`. Template boxes were measured from template renders (accurate to a few
 pixels). Social zones (used only to place a marked car): confirm against each platform before delivery.
+
+The size pop-up (first image added, or **Sizes › Display and custom sizes…**) has three tabs:
+**Social**, **Display** (the usual display ad sizes, 300x250 to 970x250) and **Custom**, where you
+type a width and height in px. Display and custom sizes have no yellow car box. Custom sizes
+are saved in this browser until removed with their **×** or by **Clear everything**. With a feed,
+the rows decide the sizes, so none can be added there.

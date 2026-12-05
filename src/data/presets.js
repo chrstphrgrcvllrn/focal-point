@@ -66,24 +66,68 @@ export const SIZES = [
   social('youtube-shorts', 'YouTube Shorts 9:16', 1080, 1920),
 ]
 
+// The usual display ad sizes. They have no car box or platform of their own.
+const display = (width, height) => ({
+  id: `${width}x${height}`,
+  set: 'display',
+  label: `${width}x${height}`,
+  width,
+  height,
+  platform: 'Default',
+})
+
+// By width, then height.
+export const DISPLAY_SIZES = [
+  display(120, 600),
+  display(160, 600),
+  display(250, 250),
+  display(300, 250),
+  display(300, 600),
+  display(300, 1050),
+  display(320, 50),
+  display(320, 100),
+  display(320, 480),
+  display(336, 280),
+  display(468, 60),
+  display(728, 90),
+  display(970, 90),
+  display(970, 250),
+]
+
+// A size the user typed. Null when it isn't two whole numbers above zero.
+export function customSize(width, height) {
+  const [w, h] = [Number(width), Number(height)]
+  if (![w, h].every((n) => Number.isInteger(n) && n > 0)) return null
+  return { id: `${w}x${h}`, set: 'custom', label: `${w}x${h}`, width: w, height: h, platform: 'Default' }
+}
+
+const KNOWN = [...SIZES, ...DISPLAY_SIZES]
+
+// Which tab of the size pop-up a size is under. A feed's sizes are known only by their pixels.
+export const sizeKind = (size) =>
+  DISPLAY_SIZES.some((preset) => preset.id === size.id) ? 'display'
+    : SIZES.some((preset) => preset.id === size.id) ? 'social' : 'custom'
+
 // For a list of sizes: in the order above, each under its platform and ratio. A feed's sizes are
 // known only by their pixels, so they are looked up here.
 const place = (id) => {
-  const at = SIZES.findIndex((size) => size.id === id)
-  return at < 0 ? SIZES.length : at
+  const at = KNOWN.findIndex((size) => size.id === id)
+  return at < 0 ? KNOWN.length : at
 }
 export const listedSizes = (sizes) =>
   [...sizes].sort((a, b) => place(a.id) - place(b.id))
-    .map((size) => ({ ...size, label: SIZES[place(size.id)]?.label ?? size.label }))
+    .map((size) => ({ ...size, label: KNOWN[place(size.id)]?.label ?? size.label }))
 
 // The same list under each platform: "LinkedIn 1:1 · 1200x1200" is LinkedIn's "1:1 · 1200x1200".
 export function sizeGroups(sizes) {
   const groups = new Map()
   for (const size of listedSizes(sizes)) {
-    const known = SIZES.some((preset) => preset.id === size.id)
-    const platform = known ? size.label.split(' ')[0] : 'Other'
+    const known = KNOWN.some((preset) => preset.id === size.id)
+    // A social size's label starts with its platform; the others are their pixels alone.
+    const social = known && sizeKind(size) === 'social'
+    const platform = social ? size.label.split(' ')[0] : known ? 'Display' : size.set === 'custom' ? 'Custom' : 'Other'
     if (!groups.has(platform)) groups.set(platform, [])
-    groups.get(platform).push({ id: size.id, text: known ? size.label.slice(platform.length + 1) : size.label })
+    groups.get(platform).push({ id: size.id, text: social ? size.label.slice(platform.length + 1) : size.label })
   }
   return [...groups].map(([platform, items]) => ({ platform, items }))
 }

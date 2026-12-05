@@ -40,7 +40,7 @@ import ProposalDialog from './components/ProposalDialog.jsx'
 import SizeDialog from './components/SizeDialog.jsx'
 import SizeMenu from './components/SizeMenu.jsx'
 import Summary from './components/Summary.jsx'
-import { SIZES } from './data/presets.js'
+import { DISPLAY_SIZES, SIZES } from './data/presets.js'
 import { cellPicture, missingAssets } from './lib/assets.js'
 import { CHECKS } from './lib/contrast.js'
 import { ROUTES } from './lib/routes.js'
@@ -72,6 +72,30 @@ import './App.css'
 const ZOOMS = [25, 0, 40, 50, 60, 75, 100]
 
 
+// What each picker's × warns about before removing.
+const REMOVALS = {
+  images: {
+    question: 'Are you sure you want to remove all images?',
+    detail: 'Every added image is deleted from this browser, with its car marks and its positions that aren’t part of the feed. Your files on disk stay.',
+    yes: 'Yes, remove images',
+  },
+  template: {
+    question: 'Are you sure you want to remove the template?',
+    detail: 'Previews no longer show its text and elements. Your edits and positions are kept.',
+    yes: 'Yes, remove template',
+  },
+  feed: {
+    question: 'Are you sure you want to remove the feed?',
+    detail: 'Your edited cells, positions, added or deleted rows and tab choices for this feed are lost. Download the feed first to keep them.',
+    yes: 'Yes, remove feed',
+  },
+  global: {
+    question: 'Are you sure you want to remove the global file?',
+    detail: 'The feed’s blank cells are no longer filled from it. Your own edits are kept.',
+    yes: 'Yes, remove global',
+  },
+}
+
 const without = (object, key) => {
   const { [key]: _, ...rest } = object
   return rest
@@ -92,6 +116,7 @@ export default function App() {
   const [checking, setChecking] = useState('') // which contrast check is open (see CHECKS)
   const [helpOpen, setHelpOpen] = useState(false)
   const [clearing, setClearing] = useState(false) // asking before Clear everything
+  const [removing, setRemoving] = useState('') // which picker's × is asking (see REMOVALS)
   // GRADIENT-OFF
   // const [shading, setShading] = useState(null) // key of the banner whose gradient drawer is open
   // const [red, setRed] = useState(false) // preview the open gradient in red
@@ -164,7 +189,9 @@ export default function App() {
   const set = feed ? 'feed' : 'sizes'
   const perSize = set !== 'feed' && view.imageMode === 'each'
   // A feed's rows go by the usual sizes; without one, every size in the list can be ticked.
-  const presets = set === 'feed' ? SIZES.filter((size) => size.set === 'template') : SIZES
+  const presets = set === 'feed'
+    ? SIZES.filter((size) => size.set === 'template')
+    : [...SIZES, ...DISPLAY_SIZES, ...(state.customSizes ?? [])]
   const cards = set === 'feed'
     ? withUploaded(feedCards(state, images, previewRows, presets), state, images, uploadedRows, presets)
     : sizeCards(state, images, presets)
@@ -473,6 +500,23 @@ export default function App() {
     setMessage('')
   }
 
+  // The × on a picker, after its warning.
+  const removeLoaded = (key) => {
+    setRemoving('')
+    setProposal({})
+    setMessage('')
+    if (key === 'images') {
+      clear()
+      setState((s) => ({ ...s, versions: [], assets: [], moved: {}, marks: {}, sizeImages: {} }))
+    } else if (key === 'template') {
+      clearTemplate()
+    } else if (key === 'feed') {
+      setState((s) => ({ ...s, feed: null, rowList: null, rowHistory: [], feedMoved: {}, content: {}, combination: {}, tabEdits: {}, view: { ...s.view, tab: 'previews', tableSort: null, tableFilters: {}, tableSheet: '', sheetViews: {} } }))
+    } else {
+      setState((s) => ({ ...s, global: null }))
+    }
+  }
+
   // A new id each time, so the same message shows again.
   const notify = (next) => setToast((last) => ({ ...next, id: (last?.id ?? 0) + 1 }))
 
@@ -662,6 +706,8 @@ export default function App() {
     loaded: { images: versions.length > 0, template: Boolean(template), feed: Boolean(feed), global: Boolean(globalData) },
     onImages: addImages, onTemplate: addTemplate,
     onFeed: addFeed, onGlobal: addGlobal,
+    removable: { images: versions.length > 0 || assets.length > 0, template: Boolean(template), feed: Boolean(state.feed), global: Boolean(state.global) },
+    onRemove: setRemoving,
   }
 
   // The route picked at the start, and what it uses that isn't loaded yet.
@@ -780,11 +826,6 @@ export default function App() {
             <MapPinIcon className="icon" />Load positions
             <input type="file" accept=".html,.css" onChange={pickFiles(([file]) => loadPositions(file))} />
           </label>
-          {state.global && (
-            <button type="button" className="menu-item" onClick={() => setState((s) => ({ ...s, global: null }))}>
-              <TrashIcon className="icon" />Remove global feed
-            </button>
-          )}
         </Menu>
       </div>
 
@@ -939,6 +980,7 @@ export default function App() {
           {/* What narrows the previews, enclosed together. */}
           <div className="filter-group" role="group" aria-label="Filter previews">
             <SizeMenu sizes={sizes} chosen={chosen} onTick={tickSizes} counts={sizeCounts} others={otherRows}
+              onMore={() => setChoosing(true)}
               withOthers={view.withOthers} onWithOthers={set === 'feed' ? (withOthers) => setView({ withOthers }) : undefined} />
             <StageMenu groups={stageList} chosen={stages} onChange={(next) => setView({ stages: next })} />
             <Menu align="left" label={<>
@@ -1127,6 +1169,13 @@ export default function App() {
     {(helpOpen || !view.helpSeen) && (
       <HelpDialog onClose={() => { setHelpOpen(false); setView({ helpSeen: true }) }} />
     )}
+    {removing && (
+      <ConfirmDialog
+        {...REMOVALS[removing]}
+        onCancel={() => setRemoving('')}
+        onYes={() => removeLoaded(removing)}
+      />
+    )}
     {clearing && (
       <ConfirmDialog
         question="Are you sure you want to clear everything?"
@@ -1140,6 +1189,12 @@ export default function App() {
       <SizeDialog
         sizes={sizes}
         chosen={view.chosenSizes}
+        onAdd={set === 'feed' ? undefined : (size) => setState((s) => ({ ...s, customSizes: [...(s.customSizes ?? []), size] }))}
+        onRemove={set === 'feed' ? undefined : (id) => setState((s) => ({
+          ...s,
+          customSizes: (s.customSizes ?? []).filter((size) => size.id !== id),
+          view: { ...s.view, chosenSizes: s.view.chosenSizes.filter((other) => other !== id) },
+        }))}
         onDone={(ids) => { setView({ chosenSizes: ids }); setChoosing(false) }}
         onClose={() => setChoosing(false)}
       />

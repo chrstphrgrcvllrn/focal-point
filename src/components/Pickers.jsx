@@ -1,4 +1,4 @@
-import { ArrowUpTrayIcon, FolderIcon, GlobeAltIcon, TableCellsIcon } from '@heroicons/react/24/outline'
+import { ArrowUpTrayIcon, FolderIcon, GlobeAltIcon, TableCellsIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import Menu from './Menu.jsx'
 
 const TEMPLATE_INPUTS = [
@@ -8,7 +8,7 @@ const TEMPLATE_INPUTS = [
 
 // The things to load. Large cards on the empty page, ordinary buttons once something is in.
 // Each is orange until it has something, then green. An optional one starts plain.
-export default function Pickers({ large, loaded, route, added, onImages, onTemplate, onFeed, onGlobal }) {
+export default function Pickers({ large, loaded, route, added, removable, onRemove, onImages, onTemplate, onFeed, onGlobal }) {
   const pickers = [
     { key: 'images', title: 'Add images', note: 'Click, or drag and drop', Icon: ArrowUpTrayIcon, accept: 'image/*', multiple: true, onFiles: onImages },
     // webkitdirectory lets the picker choose the whole template folder.
@@ -58,7 +58,20 @@ export default function Pickers({ large, loaded, route, added, onImages, onTempl
     )
   }
 
-  return shown.map((picker) => {
+  // Something added gets an × on its picker's corner. It sits beside the picker, not inside it,
+  // so a click doesn't also open the file chooser.
+  const withRemove = ({ key, title }, control) =>
+    removable?.[key] ? (
+      <span key={key} className="picker">
+        {control}
+        <button type="button" className="picker-remove" aria-label={`Remove ${title}`} title={`Remove ${title}`}
+          onClick={() => onRemove(key)}>
+          <XMarkIcon className="icon" />
+        </button>
+      </span>
+    ) : control
+
+  const control = (picker) => {
     if (picker.key === 'template') return template(picker)
     const { key, title, note, Icon, onFiles, optional, ...input } = picker
     return (
@@ -74,5 +87,7 @@ export default function Pickers({ large, loaded, route, added, onImages, onTempl
       <input type="file" {...input} onChange={changed(onFiles)} />
     </label>
     )
-  })
+  }
+
+  return shown.map((picker) => withRemove(picker, control(picker)))
 }

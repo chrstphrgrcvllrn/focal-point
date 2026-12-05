@@ -350,6 +350,14 @@ dialog.size-dialog { width: min(380px, 94vw); padding: 0; }
 .size-body { padding: 10px 6px; }
 .size-body .field { justify-content: flex-start; }
 .size-list { max-height: 45vh; overflow-y: auto; }
+.size-tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.size-tabs button:not(:disabled) { display: inline-flex; gap: 6px; align-items: center; padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--text-3); font-weight: 600; }
+.size-tabs button:not(:disabled)[aria-selected="true"] { border-bottom-color: var(--brand); color: var(--brand-text); }
+.size-tabs button span { padding: 0 6px; border-radius: 999px; background: var(--muted); font-size: 11px; }
+.size-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 10px 10px; }
+.size-add input { width: 90px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.size-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 10px; }
+.size-delete { display: flex; padding: 3px; }
 .size-dialog footer { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); }
 .size-dialog footer button { padding: 8px 14px; font-weight: 600; }
 .size-dialog footer .primary { background: var(--brand); border-color: var(--brand); color: #fff; }
@@ -804,3 +812,14 @@ dialog.headlines .headline-looks figcaption { display: block; color: var(--text-
   .working-text, .dot-globe > span { animation: none; }
   .dot-globe > span { transform: rotateX(-18deg); }
 }
+
+/* The × on a picker that has something added. */
+.picker { position: relative; display: inline-flex; }
+.picker-remove { position: absolute; top: -8px; right: -8px; z-index: 2; display: flex; align-items: center; justify-content: center; width: 20px; min-width: 0; height: 20px; min-height: 0; padding: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); box-shadow: var(--shadow); cursor: pointer; }
+.picker-remove:not(:disabled):hover { background: #dc2626; border-color: #dc2626; color: #fff; }
+.picker-remove .icon { width: 12px; height: 12px; }
+
+/* A narrow banner (120x600, or zoomed out) doesn't squeeze its card's text and buttons. */
+.row figure { min-width: 220px; }
+.row figure .stage { margin-inline: auto; }
+.afteronly .row { min-width: 220px; }

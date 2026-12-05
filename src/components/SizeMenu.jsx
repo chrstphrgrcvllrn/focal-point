@@ -4,7 +4,7 @@ import Menu from './Menu.jsx'
 // Which sizes to preview, under their platforms. Ticking a platform ticks all its sizes. `counts`
 // is the previews per size id. With a feed, `others` counts the ticked sizes' rows that are named
 // for another platform, shown only when asked.
-export default function SizeMenu({ sizes, chosen, counts, onTick, others, withOthers, onWithOthers }) {
+export default function SizeMenu({ sizes, chosen, counts, onTick, others, withOthers, onWithOthers, onMore }) {
   const groups = sizeGroups(sizes)
   // Each ticked platform by name; one only partly ticked says which size, or how many.
   const label = groups.flatMap(({ platform, items }) => {
@@ -26,6 +26,14 @@ export default function SizeMenu({ sizes, chosen, counts, onTick, others, withOt
         <button type="button" onClick={all(true)}>All</button>
         <button type="button" onClick={all(false)}>None</button>
       </div>
+      {onMore && (
+        <button type="button" className="menu-item" onClick={(e) => {
+          e.currentTarget.closest('details').open = false
+          onMore()
+        }}>
+          Display and custom sizes…
+        </button>
+      )}
       {groups.map(({ platform, items }) => {
         const count = items.filter((item) => chosen.has(item.id)).length
         return (
