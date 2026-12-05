@@ -90,8 +90,8 @@ the browser that marked it. Open tabs update at once.
 With a template and feed, these read the photo behind each row's headline (`copyHeading`) or legal
 text (`copyLegal`) and list the rows where a quarter or more of it falls short of the contrast
 minimum: 3:1 for the headline, 4.5:1 for the smaller legal text. Each listed row has its own **0**,
-**0.3** or **0.5** (or set all at once) and is shown as it is now and with that shadow. **Set
-shadowHeading** or **Set shadowLegal** writes only the rows given a value; the Feed table shows the
+**0.3** or **0.5**, with 0.3 already chosen (or set all at once), and is shown as it is now and with that shadow. **Set
+shadowHeading** or **Set shadowLegal** writes the rows with a value chosen; the Feed table shows the
 change and the download includes it. Rows without an added image, or already shadowed, are skipped.
 CSS gradients over the photo are not counted.
 

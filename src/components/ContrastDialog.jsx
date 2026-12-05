@@ -4,6 +4,7 @@ import { WEAK_SHARE } from '../lib/contrast.js'
 import { checkContrast } from '../lib/contrastCheck.js'
 
 const SHADOWS = ['0', '0.3', '0.5'] // 0 writes "no shadow" into the row
+const DEFAULT_SHADOW = '0.3'
 
 const NO_GUIDES = {}
 
@@ -38,7 +39,7 @@ function Look({ card, template, uploads, field, shadow, caption }) {
 }
 
 // Which feed rows have text (`check`, see CHECKS) that is hard to read on their photo, with a shadow
-// added only to the rows given a value here. `cards` are the feed's cards; those already shadowed
+// added only to the rows with a value chosen here, each starting at DEFAULT_SHADOW. `cards` are the feed's cards; those already shadowed
 // are left alone.
 export default function ContrastDialog({ check, cards, template, uploads, onApply, onView, onClose }) {
   const dialog = useRef(null)
@@ -50,7 +51,7 @@ export default function ContrastDialog({ check, cards, template, uploads, onAppl
   })
   const [results, setResults] = useState([]) // { card, found }
   const [error, setError] = useState('')
-  const [shadows, setShadows] = useState({}) // row key -> value; nothing is chosen for the user
+  const [shadows, setShadows] = useState({}) // row key -> value
 
   useEffect(() => {
     const element = dialog.current
@@ -70,6 +71,8 @@ export default function ContrastDialog({ check, cards, template, uploads, onAppl
         if (stopped) return
         found.push({ card, found: result })
         setResults([...found])
+        // Only as it is first listed, so a choice taken back stays back.
+        if (result && result.share >= WEAK_SHARE) setShadows((last) => ({ [card.key]: DEFAULT_SHADOW, ...last }))
       },
     }).catch((e) => !stopped && setError(e.message))
     return () => {

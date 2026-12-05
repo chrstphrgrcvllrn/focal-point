@@ -7,7 +7,7 @@ const TEMPLATE_INPUTS = [
 ]
 
 // The things to load. Large cards on the empty page, ordinary buttons once something is in.
-// Each stays orange until it has something.
+// Each is orange until it has something, then green. An optional one starts plain.
 export default function Pickers({ large, loaded, route, added, onImages, onTemplate, onFeed, onGlobal }) {
   const pickers = [
     { key: 'images', title: 'Add images', note: 'Click, or drag and drop', Icon: ArrowUpTrayIcon, accept: 'image/*', multiple: true, onFiles: onImages },
@@ -24,8 +24,7 @@ export default function Pickers({ large, loaded, route, added, onImages, onTempl
   const notes = route && { template: 'Real text and elements', feed: 'One preview per row' }
   if (route?.needs.includes('feed')) notes.images = 'The images your feed names'
 
-  // Once loaded, all three look the same.
-  const changed = (onFiles) => (event) => {
+    const changed = (onFiles) => (event) => {
     const files = [...event.target.files]
     event.target.value = ''
     // The template choices sit in a menu, which a file input doesn't close by itself.
@@ -33,7 +32,7 @@ export default function Pickers({ large, loaded, route, added, onImages, onTempl
     if (menu) menu.open = false
     if (files.length) onFiles(files)
   }
-  const state = (key) => (loaded[key] ? (large ? 'ready' : '') : pickers.find((p) => p.key === key).optional ? '' : 'pending')
+  const state = (key) => (loaded[key] ? 'ready' : pickers.find((p) => p.key === key).optional ? '' : 'pending')
   const info = (key, note) => (added?.[key] ? `✓ ${added[key]}` : (notes?.[key] ?? note))
 
   // A template comes as a folder or a .zip, and one file input can't offer both.
