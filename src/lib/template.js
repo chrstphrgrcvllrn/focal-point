@@ -105,13 +105,21 @@ function platformClass(config, label = 'Default') {
 // One feed row in the template. Mirrors the template's creative.js and setDynamicContent.js.
 export function buildAd(template, data, imageUrl, guides, uploads = []) {
   const { config } = template
+  // A value the feed leaves blank takes the template's own default, as in Hoxton.
+  // A list's default is the option marked `selected`, given by its label as the feed writes it.
+  const read = (name) => {
+    const fallback = config[name]?.value
+    if (data[name]) return data[name]
+    if (Array.isArray(fallback)) return fallback.find((o) => o.selected)?.label ?? ''
+    return typeof fallback === 'string' ? fallback : ''
+  }
   const doc = new DOMParser().parseFromString(`<!doctype html>${template.html}`, 'text/html')
   const container = doc.getElementById('container') ?? doc.body
   container.style.display = 'block'
   container.classList.add(
     platformClass(config, data.ad_platform || undefined),
-    /guidelines/i.test(data.templateLayout ?? '') ? 'layout-brand-guidelines' : 'layout-ad-kit',
-    data.textFont || 'Latin',
+    /guidelines/i.test(read('templateLayout')) ? 'layout-brand-guidelines' : 'layout-ad-kit',
+    read('textFont') || 'Latin',
   )
   // The row's Show or Hide (from its guide option) wins; a blank one follows the toolbar button.
   for (const [name, field] of [['safe', 'safeZoneGuide'], ['car', 'carPositionalGuide'], ['grid', 'gridGuide'], ['spacer', 'spacerGuide']]) {
@@ -122,25 +130,30 @@ export function buildAd(template, data, imageUrl, guides, uploads = []) {
   for (const img of doc.querySelectorAll('img[id]')) {
     const fallback = config[img.id]?.type === 'image' ? config[img.id].value : ''
     const value = data[img.id] || fallback
+    // A background the row names but that isn't added stays empty, rather than showing the default.
     const url =
       img.id === 'imgBackground'
-        ? imageUrl
+        ? imageUrl ?? (data.imgBackground ? undefined : templateImage(template, fallback))
         : findImage(value, uploads)?.url ?? templateImage(template, value)
     if (url) img.setAttribute('src', url)
     else if (img.id === 'imgBackground') img.removeAttribute('src')
     if (img.id.startsWith('imgSticker') && (!url || /noimage/i.test(value))) img.style.display = 'none'
   }
   for (const element of doc.querySelectorAll('.copy[id]')) {
-    if (data[element.id] !== undefined) element.innerHTML = cleanCopy(data[element.id])
+    // Blank with no default leaves what index.html itself says.
+    const copy = read(element.id)
+    if (copy) element.innerHTML = cleanCopy(copy)
   }
-  for (const [id, color, shadow, className] of [
-    ['copyHeading', data.colorHeading, data.shadowHeading, 'shadow-heading'],
-    ['offerTextHeadline', data.colorOfferHeadline, data.shadowOfferHeadline, 'shadow-offer-headline'],
-    ['offerText01', data.colorOffer01, data.shadowOffer01, 'shadow-offer01'],
-    ['offerText02', data.colorOffer02, data.shadowOffer02, 'shadow-offer02'],
-    ['offerTextTerms', data.colorOfferTerms, data.shadowOfferTerms, 'shadow-offer-terms'],
-    ['copyLegal', data.colorLegal, data.shadowLegal, 'shadow-legal'],
+  for (const [id, colorField, shadowField, className] of [
+    ['copyHeading', 'colorHeading', 'shadowHeading', 'shadow-heading'],
+    ['offerTextHeadline', 'colorOfferHeadline', 'shadowOfferHeadline', 'shadow-offer-headline'],
+    ['offerText01', 'colorOffer01', 'shadowOffer01', 'shadow-offer01'],
+    ['offerText02', 'colorOffer02', 'shadowOffer02', 'shadow-offer02'],
+    ['offerTextTerms', 'colorOfferTerms', 'shadowOfferTerms', 'shadow-offer-terms'],
+    ['copyLegal', 'colorLegal', 'shadowLegal', 'shadow-legal'],
   ]) {
+    const color = read(colorField)
+    const shadow = read(shadowField)
     const element = doc.getElementById(id)
     if (!element) continue
     if (/^(black|white)$/i.test(color ?? '')) element.classList.add(color.toLowerCase())
@@ -149,7 +162,7 @@ export function buildAd(template, data, imageUrl, guides, uploads = []) {
       element.classList.add(className)
     }
   }
-  if (/full bleed/i.test(data.layoutOption ?? '')) {
+  if (/full bleed/i.test(read('layoutOption'))) {
     for (const id of ['logoWrapper', 'headingContainer', 'legalContainer', 'carContainer', 'stickerContainer']) {
       doc.getElementById(id)?.style.setProperty('display', 'none')
     }

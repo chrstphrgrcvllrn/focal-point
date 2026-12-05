@@ -11,6 +11,7 @@ const initial = () => ({
   sizeImages: {}, combination: {}, tabEdits: {}, assets: [], // size id -> versionIds picked for it ('' = not chosen yet), with one image per size
   moved: {}, // versionId -> sizeId -> position
   feed: null, // { name, text } of the uploaded CSV
+  global: null, // the optional global workbook, filling the feed's blanks (see lib/global.js)
   feedMoved: {}, // feed row key -> position
   rowList: null, // feed rows added or removed (see lib/rows.js)
   rowHistory: [], // earlier rowLists, for undo

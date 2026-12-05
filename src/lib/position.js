@@ -1,13 +1,7 @@
 // A position is the template's CSS: the image sits at natural size, centred on the
 // stage, then translate(x, y) rotate(r) scale(scale) around its own centre.
-export function coverPosition(image, size) {
-  return {
-    x: -image.width / 2,
-    y: -image.height / 2,
-    r: 0,
-    scale: Math.max(size.width / image.width, size.height / image.height),
-  }
-}
+// Where the template itself puts an image with no position: centred, at its own size.
+export const templatePosition = (box) => ({ x: -box.width / 2, y: -box.height / 2, r: 0, scale: 1 })
 
 // Where that puts the image on the stage, as percentages of the stage.
 export function imageBox(image, size, p) {
@@ -91,9 +85,8 @@ export const withBackground = (focalPoint, p) =>
     : [focalPoint, toCss(p)].filter(Boolean).join(' ')
 
 // The template gives the background min-width/min-height 100%, so an image smaller than
-// a size is first enlarged to cover it. `fit` is that enlargement.
+// a size is first enlarged, keeping its shape, until it covers it. `fit` is that enlargement.
 export function layoutBox(image, size) {
-  const width = Math.max(image.width, size.width)
-  const height = Math.max(image.height, size.height)
-  return { width, height, fit: Math.max(width / image.width, height / image.height) }
+  const fit = Math.max(1, size.width / image.width, size.height / image.height)
+  return { width: image.width * fit, height: image.height * fit, fit }
 }

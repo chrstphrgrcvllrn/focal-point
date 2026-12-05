@@ -16,7 +16,7 @@ npm run build
 1. **Add images**: one per creative.
 2. **Load positions**: pick `preview_safezone.html` (or a CSS file with `/* row N - WxH - name */`
    comments). A creative is matched when every word of its name is in the image file name.
-   Without a position, an image is centred to cover.
+   Without a position, an image sits where the template puts it: centred, at its own size (a smaller one is enlarged until it covers).
 3. Move the After image with the arrow buttons, arrow keys or by dragging. Scale with − and +,
    or pinch / ⌘-scroll.
 4. A size the image can't fill gets a red background and the pixels to add; the others say nothing. Each image gets one combined figure, in its own
@@ -133,8 +133,9 @@ in IndexedDB.
 - **Under the Template line:** **Sizes** (by platform; tick the ones you need), with a feed **Stage**,
   and **Images**.
 - **Toolbar:** Previews / Feed table on the left, then **Sort by**
-  Image, Size or, with a feed, Version Name. **Guides** are on/off icon buttons (Yellow line, Car box / point and, with a template,
-  safeZoneGuide, Car guide, Grid; hover for the name). **View** (After
+  Image, Size or, with a feed, Version Name. Guides are on/off icon buttons (hover for the name):
+  **App guides** (Yellow line, Car box / point), drawn by focal-point, and, with a template,
+  **Template guides** (safeZoneGuide, Car guide, Grid). **View** (After
   only, Show CSS, arrow step), **Focus** on the right. The
   download is on the Feed table tab.
 
@@ -145,8 +146,11 @@ its card.
 
 ## Images menu
 
-**Images** lists each image with a tick box, thumbnail and verdict (**Enough** or **Extend n of m**).
+**Upload images** at the top adds one or more; a file with the same name as an added image
+replaces it, keeping its mark and positions. **Images** lists each image with a tick box, thumbnail and verdict (**Enough** or **Extend n of m**).
 **Only** unticks every other image.
+With a feed, each added picture lists the paths the feed gives it (click one to copy it), so you can
+check the match; an image no row or tab names says **Not named in the feed**.
 Untick an image to hide its previews; **Select all** ticks or unticks everything. **…** has Mark car /
 focal point, Copy AI prompt, Download PNG to extend and Remove. Images the feed names but you haven't
 added are dashed lines (the button counts them as **missing**): pick or drop the file there.
@@ -171,7 +175,7 @@ feed rows keep their own `imgBackground`.
 Without a feed, the previews are every image on the sizes you tick from the size list. Once a feed is
 loaded they are its rows, and the sizes are the ones it has (**Sizes** says so).
 
-No size is shown until you pick it. Adding images asks **Which sizes do you need?**; change the
+No size is shown until you pick it. Adding images while none is ticked asks **Which sizes do you need?**; change the
 choice any time under **Sizes**.
 
 The list is named by platform and aspect ratio: Meta 1:1, 4:5 and 9:16, Meta Carousel 1:1 (1080x1080) and 4:5 (1080x1350), LinkedIn 1.91:1, 1:1 and
@@ -212,6 +216,8 @@ first if that replaces differing choices.
 - The ad version rows, their download columns and the Edit pop-up don't include these values; each
   stays in its own tab.
 
+On each preview, a Combination dropdown with nothing chosen yet has a yellow border and text.
+
 ## Logo, car and sticker images
 
 `logoImage`, `imgCar` and `imgSticker1`–`3` work like `imgBackground`: the sheet names the file, on
@@ -233,6 +239,19 @@ row's undo arrow takes back all of its edits.
 **Stage** narrows to See, Think or Do, or to one numbered group such as See 1, read from the start of
 the Version Name (`See-1-…`, `Think2_…`). Only what the feed has is listed; the menu is hidden when no
 name starts that way. It works together with Sizes (Previews) and Platform (Feed table), and each tab has its own choice.
+
+## Global feed
+
+**Global (XLSX)** is optional. It is the workbook with the same tabs as the feed, one row per
+`Version Name` and no size column. For each tab and cell:
+
+1. The feed's value for that `Version Name` and size is used.
+2. A blank one takes the global value for that `Version Name`.
+3. If both are blank, the banner's own default applies.
+
+The feed always wins. Inherited values show in magenta, marked with a **global** badge, in the Feed table; typing
+in the cell overrides it. The download writes only your edits, so inherited cells stay blank and a
+later change to the global file still applies. **⋯ › Remove global feed** takes it off.
 
 ## Reporting label
 

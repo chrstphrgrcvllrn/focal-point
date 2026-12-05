@@ -1,4 +1,4 @@
-import { ArrowUpTrayIcon, FolderIcon, TableCellsIcon } from '@heroicons/react/24/outline'
+import { ArrowUpTrayIcon, FolderIcon, GlobeAltIcon, TableCellsIcon } from '@heroicons/react/24/outline'
 import Menu from './Menu.jsx'
 
 const TEMPLATE_INPUTS = [
@@ -6,18 +6,21 @@ const TEMPLATE_INPUTS = [
   ['Zip file', 'Template zip', { accept: '.zip,application/zip' }],
 ]
 
-// The three things to load. Large cards on the empty page, ordinary buttons once something is in.
+// The things to load. Large cards on the empty page, ordinary buttons once something is in.
 // Each stays orange until it has something.
-export default function Pickers({ large, loaded, route, added, onImages, onTemplate, onFeed }) {
+export default function Pickers({ large, loaded, route, added, onImages, onTemplate, onFeed, onGlobal }) {
   const pickers = [
     { key: 'images', title: 'Add images', note: 'Click, or drag and drop', Icon: ArrowUpTrayIcon, accept: 'image/*', multiple: true, onFiles: onImages },
     // webkitdirectory lets the picker choose the whole template folder.
     { key: 'template', title: 'Template', note: 'Optional: real text and elements', Icon: FolderIcon, onFiles: onTemplate },
     { key: 'feed', title: 'Feed (CSV / XLSX)', note: 'Optional: the full output', Icon: TableCellsIcon, accept: '.csv,.xlsx,text/csv', onFiles: ([file]) => onFeed(file) },
+    { key: 'global', title: 'Global (XLSX)', note: 'Optional: fills the feed’s blanks', Icon: GlobeAltIcon, accept: '.csv,.xlsx,text/csv', onFiles: ([file]) => onGlobal(file), optional: true },
   ]
 
   // On the start page only the chosen route's pickers show, in its order.
-  const shown = route ? route.needs.map((key) => pickers.find((picker) => picker.key === key)) : pickers
+  // It goes with the feed, so it shows wherever the feed does.
+  const keys = route && (route.needs.includes('feed') ? [...route.needs, 'global'] : route.needs)
+  const shown = keys ? keys.map((key) => pickers.find((picker) => picker.key === key)) : pickers
   const notes = route && { template: 'Real text and elements', feed: 'One preview per row' }
   if (route?.needs.includes('feed')) notes.images = 'The images your feed names'
 
@@ -30,7 +33,7 @@ export default function Pickers({ large, loaded, route, added, onImages, onTempl
     if (menu) menu.open = false
     if (files.length) onFiles(files)
   }
-  const state = (key) => (loaded[key] ? (large ? 'ready' : '') : 'pending')
+  const state = (key) => (loaded[key] ? (large ? 'ready' : '') : pickers.find((p) => p.key === key).optional ? '' : 'pending')
   const info = (key, note) => (added?.[key] ? `✓ ${added[key]}` : (notes?.[key] ?? note))
 
   // A template comes as a folder or a .zip, and one file input can't offer both.
@@ -58,9 +61,9 @@ export default function Pickers({ large, loaded, route, added, onImages, onTempl
 
   return shown.map((picker) => {
     if (picker.key === 'template') return template(picker)
-    const { key, title, note, Icon, onFiles, ...input } = picker
+    const { key, title, note, Icon, onFiles, optional, ...input } = picker
     return (
-    <label key={key} title={loaded[key] ? undefined : 'Nothing selected yet'}
+    <label key={key} title={loaded[key] || optional ? undefined : 'Nothing selected yet'}
       className={`${large ? 'start-card' : 'btn'} file ${state(key)}`}>
       <Icon className="icon" />
       {large ? (

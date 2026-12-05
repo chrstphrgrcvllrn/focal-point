@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverPosition, findRef, imageBox, layoutBox, parseReference, toCss, withBackground } from './position.js'
+import { findRef, imageBox, layoutBox, parseReference, templatePosition, toCss, withBackground } from './position.js'
 
 const css = '#imgBackground { transform: translate(-1391.5px, -1253.3px) rotate(0deg) scale(1.0000); }'
 
@@ -11,11 +11,11 @@ describe('position', () => {
     expect(parseFloat(box.top)).toBeCloseTo((-533.3 / 1440) * 100)
   })
 
-  it('covers the stage by default', () => {
-    const image = { width: 2000, height: 1000 }
+  it('starts centred at its own size, as the template does', () => {
+    const image = { width: 2000, height: 3000 }
     const size = { width: 1000, height: 1000 }
-    expect(imageBox(image, size, coverPosition(image, size))).toEqual(
-      { left: '-50%', top: '0%', width: '200%', height: '100%' })
+    expect(imageBox(image, size, templatePosition(image))).toEqual(
+      { left: '-50%', top: '-100%', width: '200%', height: '300%' })
   })
 })
 
@@ -50,6 +50,8 @@ describe('feed cells', () => {
 
   it('matches the template when an image is smaller than the size', () => {
     expect(layoutBox({ width: 1000, height: 1000 }, { width: 1440, height: 800 }))
-      .toEqual({ width: 1440, height: 1000, fit: 1.44 })
+      .toEqual({ width: 1440, height: 1440, fit: 1.44 })
+    expect(layoutBox({ width: 1000, height: 500 }, { width: 1440, height: 1440 }))
+      .toEqual({ width: 2880, height: 1440, fit: 2.88 })
   })
 })

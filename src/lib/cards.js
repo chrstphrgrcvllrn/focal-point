@@ -1,6 +1,6 @@
 import { carBox } from '../data/presets.js'
 import { extensionFor } from './extension.js'
-import { coverPosition, findRef, layoutBox, parsePosition } from './position.js'
+import { findRef, layoutBox, parsePosition, templatePosition } from './position.js'
 import { slotsForSize } from './sizeImage.js'
 import { findImage } from './template.js'
 
@@ -27,7 +27,7 @@ function sizeCard(state, images, preset, version, order, slot) {
 
   const ref = findRef(state.refs, version.name, size.id)
   const box = layoutBox(image, size)
-  const before = ref?.position ?? coverPosition(box, size)
+  const before = ref?.position ?? templatePosition(box)
   const moved = state.moved[version.id]?.[size.id]
   return withPosition({
     ...card,
@@ -86,7 +86,7 @@ export const feedCards = (state, images, rows, presets) =>
     if (!image) return card
 
     const box = layoutBox(image, size)
-    const before = parsePosition(row.data.focalPoint ?? '') ?? coverPosition(box, size)
+    const before = parsePosition(row.data.focalPoint ?? '') ?? templatePosition(box)
     const moved = state.feedMoved[row.key]
     return withPosition({ ...card, image, box, before, edited: Boolean(moved) }, moved ?? before)
   })

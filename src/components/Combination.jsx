@@ -20,7 +20,7 @@ export function CardCombination({ tabs, picks, label, onPick }) {
       {tabs.map(({ name, options }) => (
         <label key={name}>
           <span title={name}>{name}</span>
-          <select value={picks[name]} aria-label={`${name} for ${label}`} onChange={(e) => onPick(name, e.target.value)}>
+          <select className={picks[name] ? undefined : 'unpicked'} value={picks[name]} aria-label={`${name} for ${label}`} onChange={(e) => onPick(name, e.target.value)}>
             {options.length > 1 && <option value="">Choose…</option>}
             <Options options={options} />
           </select>

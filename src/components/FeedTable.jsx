@@ -13,6 +13,7 @@ import PlatformMenu from './PlatformMenu.jsx'
 import StageMenu from './StageMenu.jsx'
 import { activeStages, onStage, stageGroups } from '../lib/stages.js'
 import { editRows } from '../lib/content.js'
+import { inheritRows, inheritedCells } from '../lib/global.js'
 import { PLATFORMS, onPlatform, platformKeys } from '../lib/platforms.js'
 import Menu from './Menu.jsx'
 import NoImageDialog from './NoImageDialog.jsx'
@@ -65,7 +66,10 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
   // Columns are remembered by their heading, so the choice holds for the next feed too.
   const title = (i) => (table[feed.header][i] ?? '').trim() || `Column ${letters(i)}`
   const visible = columns.filter((i) => !hidden.includes(title(i)))
-  const empty = columns.filter((i) => feed.rows.every((row) => !(table[row.index][i] ?? '').trim()))
+  // Blank cells that show the global file's value. Sorting, filters and colours go by what shows.
+  const inherited = inheritedCells(feed, table)
+  const shownRow = (index) => columns.map((i) => inherited.get(`${index}:${i}`) ?? table[index][i] ?? '')
+  const empty = columns.filter((i) => feed.rows.every((row) => !shownRow(row.index)[i].trim()))
   // Each Version Name has a colour, shared by its rows; given out in sheet order so sorting keeps it.
   const nameColumn = columns.find(wide)
   const names = nameColumn === undefined ? [] : table.slice(feed.header + 1).map((row) => (row[nameColumn] ?? '').trim())
@@ -78,11 +82,11 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
     event.stopPropagation()
     onHidden(titles)
   }
-  const all = table.map((cells, index) => ({ cells, index })).slice(feed.header + 1)
+  const all = table.map((_, index) => ({ cells: shownRow(index), index })).slice(feed.header + 1)
   // Rows using noimage.png can be hidden from the table; the download keeps them.
   const uses = (row, name) => keys.has(row.index) && isNoImage(row.cells[elements.find((e) => e.name === name)?.column] ?? '')
   // Banner rows by sheet line, for the Platform choice. Lines without a size have no platform.
-  const banners = new Map(editRows(feed, content).map((row) => [row.index, { data: row.data, size: row }]))
+  const banners = new Map(inheritRows(feed, editRows(feed, content)).map((row) => [row.index, { data: row.data, size: row }]))
   const platformCounts = Object.fromEntries(Object.keys(PLATFORMS).flatMap(platformKeys)
     .map((key) => [key, [...banners.values()].filter((banner) => onPlatform(banner, [key])).length]))
   // Stages are read from the ad rows' Version Names.
@@ -266,7 +270,8 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
                       key={i}
                       column={i}
                       selected={selection.isSelected(index, i)}
-                      value={cells[i] ?? ''}
+                      value={table[index][i] ?? ''}
+                      inherited={inherited.get(`${index}:${i}`)}
                       label={`Row ${index + 1}, ${table[feed.header][i]}`}
                       changed={changedCells.has(`${index}:${i}`)}
                       wide={wide(i)}
@@ -274,7 +279,7 @@ export default function FeedTable({ feed, moved, gradients, content, config, hid
                       options={choices[i]}
                       // Only rows with a size are banners; other lines of the sheet stay as they are.
                       onSave={keys.has(index) ? (value) => onEdit(keys.get(index), i, value) : undefined}
-                      picture={pictureOf(feed.keys[i], (cells[i] ?? '').trim())}
+                      picture={pictureOf(feed.keys[i], cells[i].trim())}
                     />
                   ))}
                 </tr>

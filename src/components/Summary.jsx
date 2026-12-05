@@ -5,13 +5,14 @@ import {
   TrashIcon,
   ViewfinderCircleIcon,
 } from '@heroicons/react/24/outline'
+import { useId } from 'react'
 import Menu from './Menu.jsx'
 import { combine, describe, extendedSize, needsExtension, prompt } from '../lib/extension.js'
 import { downloadPadded } from '../lib/images.js'
-import { shortName } from '../lib/names.js'
 
 // One image in the Images menu: tick to show its previews; its verdict across the sizes in the set.
-export default function Summary({ version, image, cards, noSizes, selected, onToggle, onOnly, onMark, onRemove, onMessage, onCopy }) {
+export default function Summary({ version, image, cards, noSizes, selected, onToggle, onOnly, onMark, onRemove, onMessage, onCopy, paths }) {
+  const id = useId()
   const total = combine(cards.map((c) => c.extension))
   const short = cards.filter((c) => needsExtension(c.extension))
   const stretched = Math.max(1, ...cards.map((c) => c.stretch))
@@ -19,15 +20,16 @@ export default function Summary({ version, image, cards, noSizes, selected, onTo
   const detail = short.length ? `${describe(total)}. New image size: ${target.width}x${target.height}` : ''
 
   return (
-    <li className={selected ? undefined : 'off'}>
+    <li className={selected ? 'image' : 'image off'}>
       <label className="file-row" title={version.name}>
-        <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Previews of ${version.name}`} />
-        <img src={image.url} alt="" />
-        <span className="file-text">
-          <span className="file-name">{shortName(version.name)}</span>
-          <span className="file-meta">
-            {image.width}×{image.height} · {selected ? `${cards.length} shown` : 'hidden'}
-          </span>
+        <input id={id} type="checkbox" checked={selected} onChange={onToggle} aria-label={`Previews of ${version.name}`} />
+        <span className="thumb"><img src={image.url} alt="" /></span>
+      </label>
+      {/* The paths are buttons, so they sit beside the labels rather than inside one. */}
+      <div className="file-text">
+        <label htmlFor={id} className="file-text">
+          <span className="file-name">{version.name}</span>
+          {selected && <span className="file-meta">{cards.length} shown</span>}
           <span className="badges">
             {!cards.length ? (
               <span className="status-badge">{noSizes ? 'Choose sizes' : 'Not used'}</span>
@@ -42,8 +44,9 @@ export default function Summary({ version, image, cards, noSizes, selected, onTo
               </span>
             )}
           </span>
-        </span>
-      </label>
+        </label>
+        {paths}
+      </div>
       <button type="button" className="only" aria-label={`Only ${version.name}`} title="Show only this image"
         onClick={(e) => { e.stopPropagation(); onOnly() }}>
         Only

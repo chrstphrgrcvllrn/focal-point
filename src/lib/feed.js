@@ -1,6 +1,7 @@
 // An uploaded feed is { name, text } for CSV, or { name, xlsx: base64 } for a workbook.
 import { editRows } from './content.js'
 import { parseCsv, readFeed, toCsv } from './csv.js'
+import { globalValue } from './global.js'
 import { mergeCss } from './gradient.js'
 import { withBackground } from './position.js'
 import { arrangeSheet, readWorkbook, writeCells } from './xlsx.js'
@@ -51,10 +52,12 @@ export function applyEdits(parsed, moved, gradients = {}, content = {}) {
     const add = (column, value) => cells.set(`${row.index}:${column}`, { key: row.key, row: row.index, column, value })
     for (const [column, value] of Object.entries(content[row.key] ?? {})) add(Number(column), value)
     if (moved[row.key] && parsed.focalColumn >= 0) {
-      add(parsed.focalColumn, withBackground(row.data.focalPoint ?? '', moved[row.key]))
+      // A blank cell shows the global CSS, so the new position goes on top of that.
+      const css = row.data.focalPoint || globalValue(parsed, row.data, parsed.table[parsed.header][parsed.focalColumn])
+      add(parsed.focalColumn, withBackground(css, moved[row.key]))
     }
     if (gradients[row.key] && parsed.cssColumn >= 0) {
-      const before = row.data.css_version ?? ''
+      const before = row.data.css_version || globalValue(parsed, row.data, 'css_version')
       const after = mergeCss(before, gradients[row.key])
       if (after !== before) add(parsed.cssColumn, after)
     }

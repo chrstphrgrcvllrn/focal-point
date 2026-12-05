@@ -1,5 +1,7 @@
 import {
   ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
+  ClipboardDocumentIcon,
   EllipsisHorizontalIcon,
   EyeIcon,
   MapPinIcon,
@@ -49,6 +51,8 @@ import { comboTabs, combineRows, pickedOptions } from './lib/combine.js'
 import { editRows, feedFields, setCell, templateFields } from './lib/content.js'
 import { applyEdits, listSheets, loadFeedFile, parseFeed, updatedFeed } from './lib/feed.js'
 import { applyView } from './lib/tableView.js'
+import { usedPaths } from './lib/usedPaths.js'
+import { filledSheets, globalTab, inheritRows, readGlobal } from './lib/global.js'
 import { addTabRow, deleteTabRow, editTabCell, editedSheets, isEdited, otherTabs, rowsOf, undoTabRows } from './lib/tabEdits.js'
 import { undoMessage } from './lib/undoMessage.js'
 import { groupName, previewOrder } from './lib/previewSort.js'
@@ -109,33 +113,49 @@ export default function App() {
     document.documentElement.dataset.theme = theme
   }, [theme])
 
-  // The file as uploaded, and then with its rows added or removed.
-  const base = useMemo(() => {
+  const globalData = useMemo(() => {
     try {
-      return state.feed ? parseFeed(state.feed) : null
+      return state.global ? readGlobal(state.global) : null
     } catch {
       return null
     }
-  }, [state.feed])
+  }, [state.global])
+  // The file as uploaded, and then with its rows added or removed.
+  const base = useMemo(() => {
+    try {
+      if (!state.feed) return null
+      const parsed = parseFeed(state.feed)
+      return { ...parsed, global: globalTab(globalData, parsed.sheet?.name, true) }
+    } catch {
+      return null
+    }
+  }, [state.feed, globalData])
   const feed = useMemo(() => base && arrangeRows(base, state.rowList), [base, state.rowList])
   // The workbook's tabs, for the Feed table. Only the one parsed above can be edited.
   const sheets = useMemo(() => (feed ? listSheets(state.feed) : []), [feed, state.feed])
   const otherSheet = sheets.find((sheet) => sheet.name === view.tableSheet && sheet.name !== feed.sheet.name)
   // The other tabs' rows, edited like the ad version's.
-  const others = useMemo(() => (feed ? otherTabs(sheets, feed.sheet?.name, state.tabEdits) : []), [feed, sheets, state.tabEdits])
+  const others = useMemo(
+    () => (feed ? otherTabs(sheets, feed.sheet?.name, state.tabEdits) : [])
+      .map((tab) => ({ ...tab, feed: { ...tab.feed, global: globalTab(globalData, tab.name) } })),
+    [feed, sheets, state.tabEdits, globalData],
+  )
   const otherTab = others.find((tab) => tab.name === otherSheet?.name)
 
   // What each preview can take from the other tabs, as edited. The ad version tab and its
   // download keep their own rows.
-  const tabs = useMemo(() => (feed ? comboTabs(editedSheets(sheets, others), feed.sheet?.name) : []), [feed, sheets, others])
+  const tabs = useMemo(
+    () => (feed ? comboTabs(filledSheets(editedSheets(sheets, others), globalData), feed.sheet?.name) : []),
+    [feed, sheets, others, globalData],
+  )
   const previewRows = useMemo(
-    () => (feed ? combineRows(editRows(feed, state.content), tabs, state.combination) : []),
+    () => (feed ? combineRows(inheritRows(feed, editRows(feed, state.content)), tabs, state.combination) : []),
     [feed, state.content, tabs, state.combination],
   )
   // The same rows and tabs as uploaded, for each preview's Before. Combination picks still apply.
   const uploadedRows = useMemo(
-    () => (base ? combineRows(base.rows, comboTabs(sheets, base.sheet?.name), state.combination) : []),
-    [base, sheets, state.combination],
+    () => (base ? combineRows(inheritRows(base, base.rows), comboTabs(filledSheets(sheets, globalData), base.sheet?.name), state.combination) : []),
+    [base, sheets, state.combination, globalData],
   )
 
   // With a feed the previews are its rows; without one, every image on the sizes in the list.
@@ -227,6 +247,23 @@ export default function App() {
   const assets = (state.assets ?? []).filter((item) => images[item.imageId])
   const wanted = feed ? missingAssets(previewRows.map((row) => row.data), uploads, template) : []
 
+  // What the feed calls each added picture, listed under it in the Images menu.
+  const named = feed ? [...previewRows.map((row) => row.data), ...tabs.flatMap((tab) => tab.options.flatMap((o) => Object.values(o.sizes)))] : []
+  const backgroundPaths = usedPaths(named, versions, /^imgBackground$/i)
+  const assetPaths = usedPaths(named, assets)
+  const pathList = (paths = []) => paths.length > 0 && (
+    <div className="used-paths">
+      {paths.map((path) => (
+        // Copying leaves the menu open, to check the next one.
+        <button key={path} type="button" title={`${path}\nClick to copy`}
+          onClick={(e) => { e.stopPropagation(); copyText(path, 'Path copied to clipboard.') }}>
+          <span>{path}</span>
+          <ClipboardDocumentIcon className="icon small" />
+        </button>
+      ))}
+    </div>
+  )
+
   // Keeps an image that isn't a background. One with the same name is replaced.
   const addAsset = async (file, as) => {
     setMessage('')
@@ -257,6 +294,9 @@ export default function App() {
   // `as` stands the file in for an image the feed names differently. `ask` opens the size choice.
   const addImages = async (files, as, ask = true) => {
     setMessage('')
+    // By name, so a file added again takes its earlier copy's place.
+    const known = new Map([...versions].reverse().map((version) => [version.name, version]))
+    const replaced = []
     for (const file of files) {
       // A file the rows name as a logo, car or sticker is kept as that, not as a background.
       const named = (name) => findImage(name, [{ name: file.name }])
@@ -266,13 +306,23 @@ export default function App() {
       }
       try {
         const record = await add(file)
-        const version = { id: crypto.randomUUID(), imageId: record.id, name: as ?? record.name }
-        setState((s) => ({ ...s, versions: [...s.versions, version] }))
-        if (ask) setChoosing(true)
+        const name = as ?? record.name
+        const old = known.get(name)
+        // The same id, so its mark, positions and sizes stay with it.
+        const version = { id: old?.id ?? crypto.randomUUID(), imageId: record.id, name }
+        known.set(name, version)
+        if (old) {
+          remove(old.imageId)
+          replaced.push(name)
+        }
+        setState((s) => ({ ...s, versions: old ? s.versions.map((v) => (v.id === old.id ? version : v)) : [...s.versions, version] }))
+        // Only the first time: sizes already ticked are kept.
+        if (ask && !view.chosenSizes.length) setChoosing(true)
       } catch {
         setMessage(`Could not open ${file.name}. Use a JPG, PNG, WebP or AVIF image.`)
       }
     }
+    if (replaced.length) setMessage((last) => last || `Replaced ${replaced.length === 1 ? replaced[0] : `${replaced.length} images`}.`)
   }
 
   const loadPositions = async (file) => {
@@ -375,6 +425,18 @@ export default function App() {
     }
   }
 
+  const addGlobal = async (file) => {
+    try {
+      const next = await loadFeedFile(file)
+      const found = readGlobal(next)
+      setState((s) => ({ ...s, global: next }))
+      const unmatched = feed && !globalTab(found, feed.sheet?.name, true) && !others.some((tab) => globalTab(found, tab.name))
+      setMessage(unmatched ? `Loaded ${file.name}, but none of its tabs match the feed’s.` : `Loaded ${file.name}: it fills the feed’s blank cells.`)
+    } catch (error) {
+      setMessage(`${file.name}: ${error.message}`)
+    }
+  }
+
   const downloadFeed = () => {
     try {
       const { name, blob } = updatedFeed(state.feed, feed, state.feedMoved, rowShades, state.content, others.filter(isEdited))
@@ -464,7 +526,7 @@ export default function App() {
     const { body } = applyView([{ cells: table[index], index }], shownColumns, title, null, view.tableFilters)
     setSpot(null)
     setJump(key)
-    const target = editRows(feed, state.content).find((row) => row.key === key)
+    const target = inheritRows(feed, editRows(feed, state.content)).find((row) => row.key === key)
     const blank = usesNoImage(target.data, view.hideNoImageRowsIn ?? [])
     const picks = view.tablePlatforms ?? []
     const offPlatform = picks.length > 0 && !onPlatform({ data: target.data, size: target }, picks)
@@ -473,7 +535,7 @@ export default function App() {
 
   // The other way round: opens Previews at a table row's banner, showing it if it was filtered out.
   const viewInPreviews = (key) => {
-    const row = editRows(feed, state.content).find((r) => r.key === key)
+    const row = inheritRows(feed, editRows(feed, state.content)).find((r) => r.key === key)
     const size = `${row.width}x${row.height}`
     const ticked = view.chosenSizes.includes(size)
     const image = findImage(row.data.imgBackground, state.versions)
@@ -525,13 +587,16 @@ export default function App() {
     setView({ sheetViews: { ...view.sheetViews, [name]: { ...view.sheetViews[name], ...change } } })
 
   const editCard = cards.find((card) => card.key === editing)
-  const editRow = editCard?.data && feed.rows.find((row) => row.key === editing)
+  const editRow = editCard?.data && inheritRows(feed, feed.rows.filter((row) => row.key === editing))[0]
   const config = template?.config ?? {}
   // `fields` are the ids the pop-up showed; cells typed into the table elsewhere are kept.
   const saveContent = (values, fields) => {
     setState((s) => {
       const kept = fields ? Object.entries(s.content[editing] ?? {}).filter(([id]) => !fields.includes(id)) : []
-      const next = { ...Object.fromEntries(kept), ...values }
+      const row = !editing.startsWith('added:') && feed?.rows.find((r) => r.key === editing)
+      // Clearing a value the global file fills leaves the cell as the file has it.
+      const changes = Object.entries(values).filter(([id, value]) => !row || value !== (feed.table[row.index][id] ?? ''))
+      const next = { ...Object.fromEntries(kept), ...(row ? Object.fromEntries(changes) : values) }
       return { ...s, content: Object.keys(next).length ? { ...s.content, [editing]: next } : without(s.content, editing) }
     })
     setEditing(null)
@@ -592,9 +657,9 @@ export default function App() {
 
   const empty = !versions.length && !feed && !template
   const pickers = {
-    loaded: { images: versions.length > 0, template: Boolean(template), feed: Boolean(feed) },
+    loaded: { images: versions.length > 0, template: Boolean(template), feed: Boolean(feed), global: Boolean(globalData) },
     onImages: addImages, onTemplate: addTemplate,
-    onFeed: addFeed,
+    onFeed: addFeed, onGlobal: addGlobal,
   }
 
   // The route picked at the start, and what it uses that isn't loaded yet.
@@ -614,6 +679,7 @@ export default function App() {
     images: versions.length > 0 && `${versions.length} ${versions.length === 1 ? 'image' : 'images'} added`,
     template: template?.name,
     feed: feed && state.feed.name,
+    global: globalData && state.global.name,
   }
 
   const cardProps = (card) => ({
@@ -638,6 +704,7 @@ export default function App() {
   // One line per image, and one per image the feed still needs.
   const files = (
     <ul className="files">
+      {listed.length > 0 && <li className="files-heading">Backgrounds <span>{listed.length}</span></li>}
       {listed.map((version) => (
         <Summary key={version.id} version={version} image={images[version.imageId]}
           cards={picked.filter((c) => c.versionId === version.id)}
@@ -648,19 +715,22 @@ export default function App() {
           })}
           onOnly={() => setView({ hiddenImages: imageChoices.filter((c) => c.id !== version.id).map((c) => c.id) })}
           onMark={() => setMarking(version.id)}
-          onRemove={() => removeVersion(version)} onMessage={setMessage} onCopy={copyText} />
+          onRemove={() => removeVersion(version)} onMessage={setMessage} onCopy={copyText}
+          paths={feed && (pathList(backgroundPaths.get(version.id)) || <p className="used-paths">Not named in the feed</p>)} />
       ))}
+      {missing.length > 0 && <li className="files-heading">Missing <span className="missing-count">{missing.length}</span></li>}
       {missing.map((name) => (
         <MissingFile key={name} name={name} onFile={(file) => addMissing(file, name)} />
       ))}
-      {(assets.length > 0 || wanted.length > 0) && <li className="files-heading">Logo, car and stickers</li>}
+      {(assets.length > 0 || wanted.length > 0) && <li className="files-heading">Logo, car and stickers <span>{assets.length + wanted.length}</span></li>}
       {assets.map((item) => (
         <li key={item.id} className="asset">
           <img src={images[item.imageId].url} alt="" />
           <span className="file-name" title={item.name}>{item.name}</span>
-          <button type="button" aria-label={`Remove ${item.name}`} title="Remove" onClick={() => removeAsset(item)}>
+          <button type="button" className="asset-remove" aria-label={`Remove ${item.name}`} title="Remove" onClick={() => removeAsset(item)}>
             <TrashIcon className="icon small" />
           </button>
+          {pathList(assetPaths.get(item.id))}
         </li>
       ))}
       {wanted.map((name) => (
@@ -699,6 +769,11 @@ export default function App() {
             <MapPinIcon className="icon" />Load positions
             <input type="file" accept=".html,.css" onChange={pickFiles(([file]) => loadPositions(file))} />
           </label>
+          {state.global && (
+            <button type="button" className="menu-item" onClick={() => setState((s) => ({ ...s, global: null }))}>
+              <TrashIcon className="icon" />Remove global feed
+            </button>
+          )}
           <button type="button" className="menu-item danger" onClick={clearAll}>
             <TrashIcon className="icon" />Clear everything
           </button>
@@ -752,22 +827,31 @@ export default function App() {
                   onClick={() => setView({ zoom: ZOOMS[zoomAt + 1] })}><PlusIcon className="icon small" /></button>
               </div>
             </div>
-            {/* Each guide is its own on/off button, so none is hidden in a menu. */}
-            <div className="sort-by">
-              <span aria-hidden="true">Guides:</span>
-              <div className="zoom guide-toggles" role="group" aria-label="Guides">
-                {[
+            {/* Each guide is its own on/off button, so none is hidden in a menu. The app's own
+                marks are kept apart from the guides the template draws. */}
+            <div className="boxed">
+              {[
+                ['App guides', [
                   ['Yellow line', StopIcon, view.carArea, (on) => setView({ carArea: on }), 'yellow'],
                   ['Car box / point', MapPinIcon, view.showMark, (on) => setView({ showMark: on })],
-                  ...(template ? [['safe', 'safeZoneGuide', ShieldCheckIcon], ['car', 'Car guide', TruckIcon], ['grid', 'Grid', Squares2X2Icon]]
-                    .map(([key, text, Icon]) => [text, Icon, view.guides[key], (on) => setView({ guides: { ...view.guides, [key]: on } })]) : []),
-                ].map(([text, Icon, on, change, tone]) => (
-                  <button key={text} type="button" className={tone} aria-pressed={on} aria-label={text}
-                    title={`${text}: ${on ? 'on' : 'off'}`} onClick={() => change(!on)}>
-                    <Icon className="icon" />
-                  </button>
-                ))}
-              </div>
+                ]],
+                ['Template guides', template
+                  ? [['safe', 'safeZoneGuide', ShieldCheckIcon], ['car', 'Car guide', TruckIcon], ['grid', 'Grid', Squares2X2Icon]]
+                    .map(([key, text, Icon]) => [text, Icon, view.guides[key], (on) => setView({ guides: { ...view.guides, [key]: on } })])
+                  : []],
+              ].filter(([, buttons]) => buttons.length > 0).map(([group, buttons]) => (
+                <div key={group} className="sort-by">
+                  <span aria-hidden="true">{group}:</span>
+                  <div className="zoom guide-toggles" role="group" aria-label={group}>
+                    {buttons.map(([text, Icon, on, change, tone]) => (
+                      <button key={text} type="button" className={tone} aria-pressed={on} aria-label={text}
+                        title={`${text}: ${on ? 'on' : 'off'}`} onClick={() => change(!on)}>
+                        <Icon className="icon" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </>
         )}
@@ -838,6 +922,7 @@ export default function App() {
       <p className="status loaded">
         <strong>Template:</strong> {template ? template.name : 'none'} · <strong>Feed:</strong>{' '}
         {feed ? <>{state.feed.name} <span className="row-count">({feed.rows.length} rows)</span></> : 'none'}
+        {globalData && <> · <strong>Global:</strong> {state.global.name}</>}
         {stillNeeded.length > 0 && <span className="still-needed"> · Still to add for your route: {stillNeeded.join(', ')}</span>}
       </p>
       {/* What is shown: under the line saying what is loaded. */}
@@ -851,23 +936,33 @@ export default function App() {
             {missing.length + wanted.length > 0 && <span className="missing-count">{missing.length + wanted.length} missing</span>}
           </>}>
             <div className="files-menu">
-              {imageChoices.length > 0 && (
-                <label className="check all-images">
-                  <input type="checkbox" checked={!imageFilter}
-                    ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
-                    onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
-                  Select all
+              <div className="files-top">
+                {imageChoices.length > 0 && (
+                  <label className="check all-images">
+                    <input type="checkbox" checked={!imageFilter}
+                      ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
+                      onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
+                    Select all
+                  </label>
+                )}
+                <label className="btn upload file">
+                  <ArrowUpTrayIcon className="icon small" />Upload images
+                  <input type="file" accept="image/*" multiple onChange={pickFiles((files) => addImages(files))} />
                 </label>
-              )}
+              </div>
               {!listed.length && !missing.length && !assets.length && !wanted.length && <p className="menu-note">No images yet.</p>}
               {files}
             </div>
           </Menu>
           {combining && <Combination tabs={tabs} picks={shown.map(picksOf)} onSetAll={pickAll} />}
-          {set === 'feed' && template &&
-            Object.entries(CHECKS).map(([id, check]) => (
-              <button key={id} type="button" className="pill" onClick={() => setChecking(id)}>{check.title}</button>
-            ))}
+          {set === 'feed' && template && (
+            <div className="boxed" role="group" aria-label="Readability checks">
+              <span aria-hidden="true">Readability:</span>
+              {Object.entries(CHECKS).map(([id, check]) => (
+                <button key={id} type="button" className="pill" onClick={() => setChecking(id)}>{check.title}</button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {set === 'feed' && !template && <p className="edited">Add the template (folder or zip) to see rows with copy, logo and safe-zone guide.</p>}
