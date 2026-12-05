@@ -27,6 +27,7 @@ import Toast from './components/Toast.jsx'
 // GRADIENT-OFF
 // import GradientDrawer from './components/GradientDrawer.jsx'
 import HelpDialog from './components/HelpDialog.jsx'
+import ConfirmDialog from './components/ConfirmDialog.jsx'
 import ContrastDialog from './components/ContrastDialog.jsx'
 import MarkDialog from './components/MarkDialog.jsx'
 import StageMenu from './components/StageMenu.jsx'
@@ -90,6 +91,7 @@ export default function App() {
   const [choosing, setChoosing] = useState(false) // the size pop-up
   const [checking, setChecking] = useState('') // which contrast check is open (see CHECKS)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [clearing, setClearing] = useState(false) // asking before Clear everything
   // GRADIENT-OFF
   // const [shading, setShading] = useState(null) // key of the banner whose gradient drawer is open
   // const [red, setRed] = useState(false) // preview the open gradient in red
@@ -463,7 +465,7 @@ export default function App() {
   }
 
   const clearAll = () => {
-    if (!window.confirm('Delete every image, template, feed and position saved in this browser?')) return
+    setClearing(false)
     clear()
     clearTemplate()
     setProposal({})
@@ -692,6 +694,7 @@ export default function App() {
     focalColumn: feed?.focalColumn,
     showCss: view.showCss,
     onCopyCss: (css) => copyText(css, 'CSS copied to clipboard.'),
+    onCopyText: (text) => copyText(text, 'Reporting label copied to clipboard.'),
     template,
     guides: view.guides,
     uploads,
@@ -757,6 +760,9 @@ export default function App() {
           {!starting && <Pickers {...pickers} />}
           {!starting && <span className="hint">or drag &amp; drop images here</span>}
         </div>
+        <button type="button" className="btn clear-all" onClick={() => setClearing(true)}>
+          <TrashIcon className="icon small" />Clear everything
+        </button>
         <button type="button" className="icon-button" aria-label="Help" title="How to use" onClick={() => setHelpOpen(true)}>
           <QuestionMarkCircleIcon className="icon" />
         </button>
@@ -774,9 +780,6 @@ export default function App() {
               <TrashIcon className="icon" />Remove global feed
             </button>
           )}
-          <button type="button" className="menu-item danger" onClick={clearAll}>
-            <TrashIcon className="icon" />Clear everything
-          </button>
         </Menu>
       </div>
 
@@ -928,33 +931,40 @@ export default function App() {
       {/* What is shown: under the line saying what is loaded. */}
       {!showTable && (
         <div className="filters">
-          <SizeMenu sizes={sizes} chosen={chosen} onTick={tickSizes} counts={sizeCounts} others={otherRows}
-            withOthers={view.withOthers} onWithOthers={set === 'feed' ? (withOthers) => setView({ withOthers }) : undefined} />
-          <StageMenu groups={stageList} chosen={stages} onChange={(next) => setView({ stages: next })} />
-          <Menu align="left" label={<>
-            Images: {!listed.length ? 'none' : !imageFilter ? 'All' : !shownFiles ? 'none' : `${shownFiles} of ${listed.length}`}
-            {missing.length + wanted.length > 0 && <span className="missing-count">{missing.length + wanted.length} missing</span>}
-          </>}>
-            <div className="files-menu">
-              <div className="files-top">
-                {imageChoices.length > 0 && (
-                  <label className="check all-images">
-                    <input type="checkbox" checked={!imageFilter}
-                      ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
-                      onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
-                    Select all
+          {/* What narrows the previews, enclosed together. */}
+          <div className="filter-group" role="group" aria-label="Filter previews">
+            <SizeMenu sizes={sizes} chosen={chosen} onTick={tickSizes} counts={sizeCounts} others={otherRows}
+              withOthers={view.withOthers} onWithOthers={set === 'feed' ? (withOthers) => setView({ withOthers }) : undefined} />
+            <StageMenu groups={stageList} chosen={stages} onChange={(next) => setView({ stages: next })} />
+            <Menu align="left" label={<>
+              Images: {!listed.length ? 'none' : !imageFilter ? 'All' : !shownFiles ? 'none' : `${shownFiles} of ${listed.length}`}
+              {missing.length + wanted.length > 0 && <span className="missing-count">{missing.length + wanted.length} missing</span>}
+            </>}>
+              <div className="files-menu">
+                <div className="files-top">
+                  {imageChoices.length > 0 && (
+                    <label className="check all-images">
+                      <input type="checkbox" checked={!imageFilter}
+                        ref={(box) => { if (box) box.indeterminate = imageFilter && ticked.length > 0 }}
+                        onChange={() => setView({ hiddenImages: imageFilter ? [] : imageChoices.map((choice) => choice.id) })} />
+                      Select all
+                    </label>
+                  )}
+                  <label className="btn upload file">
+                    <ArrowUpTrayIcon className="icon small" />Upload images
+                    <input type="file" accept="image/*" multiple onChange={pickFiles((files) => addImages(files))} />
                   </label>
-                )}
-                <label className="btn upload file">
-                  <ArrowUpTrayIcon className="icon small" />Upload images
-                  <input type="file" accept="image/*" multiple onChange={pickFiles((files) => addImages(files))} />
-                </label>
+                </div>
+                {!listed.length && !missing.length && !assets.length && !wanted.length && <p className="menu-note">No images yet.</p>}
+                {files}
               </div>
-              {!listed.length && !missing.length && !assets.length && !wanted.length && <p className="menu-note">No images yet.</p>}
-              {files}
+            </Menu>
+          </div>
+          {combining && (
+            <div className="set-all-button">
+              <Combination tabs={tabs} picks={shown.map(picksOf)} onSetAll={pickAll} />
             </div>
-          </Menu>
-          {combining && <Combination tabs={tabs} picks={shown.map(picksOf)} onSetAll={pickAll} />}
+          )}
           {set === 'feed' && template && (
             <div className="boxed" role="group" aria-label="Readability checks">
               <span aria-hidden="true">Readability:</span>
@@ -1111,6 +1121,15 @@ export default function App() {
     {/* Opens by itself on the first visit. */}
     {(helpOpen || !view.helpSeen) && (
       <HelpDialog onClose={() => { setHelpOpen(false); setView({ helpSeen: true }) }} />
+    )}
+    {clearing && (
+      <ConfirmDialog
+        question="Are you sure you want to clear everything?"
+        detail="Every image, template, feed and position saved in this browser is deleted. This can’t be undone."
+        yes="Yes, clear everything"
+        onCancel={() => setClearing(false)}
+        onYes={clearAll}
+      />
     )}
     {choosing && !starting && sizes.length > 0 && (
       <SizeDialog

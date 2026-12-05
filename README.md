@@ -129,7 +129,8 @@ in IndexedDB.
   its images. The page stays until everything the route needs is added,
   ticking each card; then the top box and toolbar take over.
 - **Top box:** Add images, Template, Feed. Images can also be dropped there. Beside it are the
-  help (**?**, which also opens on the first visit), light / dark button and **…** (Load positions, Clear everything).
+  help (**?**, which also opens on the first visit), light / dark button and **Clear everything**
+  (asks first) and **…** (Load positions, Remove global feed).
 - **Under the Template line:** **Sizes** (by platform; tick the ones you need), with a feed **Stage**,
   and **Images**.
 - **Toolbar:** Previews / Feed table on the left, then **Sort by**

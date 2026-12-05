@@ -5,6 +5,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  ClipboardDocumentIcon,
   ExclamationTriangleIcon,
   MinusIcon,
   PencilSquareIcon,
@@ -27,7 +28,7 @@ import { isNoImage } from '../lib/noimage.js'
 // import { hasGradient, previewCss } from '../lib/gradient.js'
 import { clampScale, toCss } from '../lib/position.js'
 
-export default function Card({ onApprove, card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onViewInFeed, found, headings, focalColumn, choices, onChoose, onSlots, combo, onPick, uploads, needs }) {
+export default function Card({ onApprove, card, shade, step, showCss, template, guides, mark, showMark, onMark, onEdit, /* GRADIENT-OFF: onGradient, */ shading, onChange, onReset, onCopyCss, onCopyText, onViewInFeed, found, headings, focalColumn, choices, onChoose, onSlots, combo, onPick, uploads, needs }) {
   const { image, box, size, title, row, after, edited, extension, data, proposed } = card
   const label = `${title} ${size.label}`
   // The ad_platform that picks this banner's safe zone: the row's, else the size's.
@@ -61,28 +62,38 @@ export default function Card({ onApprove, card, shade, step, showCss, template, 
   // are only the field edits to leave out. A proposal is compared with the current banner instead.
   const earlier = proposed ? card : (card.uploaded ?? (data ? card : { ...card, content: undefined }))
 
+  // What this banner is: its name, where it comes from and what Hoxton will call it.
   const heading = (
-    <>
+    <div className="card-info">
       <div className="set">{title}</div>
-      <b>
-        {row ? `Row ${row} · ` : ''}
-        {size.label}
-      </b>
-      <span className="safe-name" title={`ad_platform ${from}`}>
-        {' • '}Safe zone: <span>{adPlatform}</span>
-      </span>
-      {reporting && <div className="reporting">Reporting label: <span>{reporting}</span></div>}
-    </>
+      <div className="card-tags">
+        {row && <span>Row {row}</span>}
+        <span>{size.label}</span>
+        <span title={`ad_platform ${from}`}>Safe zone: <b>{adPlatform}</b></span>
+      </div>
+      {reporting && (
+        <div className="reporting">
+          <span className="reporting-title">Reporting label</span>
+          <button type="button" title="Click to copy" aria-label={`Copy reporting label for ${label}`} onClick={() => onCopyText(reporting)}>
+            {/* A {name} still to be filled in is yellow. */}
+            <span>
+              {reporting.split(/(\{[^{}]*\})/).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}
+            </span>
+            <ClipboardDocumentIcon className="icon small" />
+          </button>
+        </div>
+      )}
+    </div>
   )
 
   const editedList = () =>
     !proposed && changed.length > 0 && (
-      <div className="edited-list">
-        <span className="edited-pill">edited</span>
+      <fieldset className="edited-list">
+        <legend>Changes you made on this:</legend>
         {changed.map(({ name, value }) => (
           <span key={name} className="edited-name" title={value === undefined ? name : `${name}: ${value || '(blank)'}`}>{name}</span>
         ))}
-      </div>
+      </fieldset>
     )
 
   // "One image per size": which of the added images this card shows. The size can be added again
